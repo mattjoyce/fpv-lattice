@@ -36,6 +36,7 @@ var (
 	ErrNotFound = errors.New("no such course")
 	ErrLocked   = errors.New("that course's day has come, so it can't change")
 	ErrDate     = errors.New("give a date from today on, as YYYY-MM-DD")
+	ErrToday    = errors.New("that is today, and a course can't change once its day has come")
 	ErrTaken    = errors.New("that date already has a course")
 )
 
@@ -148,8 +149,8 @@ func (s *Store) Delete(slug string) error {
 	return os.Remove(s.path(slug))
 }
 
-// SetDate puts a course on a date, or takes it off its date with "".
-func (s *Store) SetDate(slug, date string) error {
+// SetDate puts a course on a date, or takes it off its date with "". Today locks it at once, so that needs today to be true.
+func (s *Store) SetDate(slug, date string, today bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := s.Load(slug); err != nil {
@@ -161,6 +162,9 @@ func (s *Store) SetDate(slug, date string) error {
 	if date != "" {
 		if _, err := time.Parse(day, date); err != nil || date < s.Today() {
 			return ErrDate
+		}
+		if date == s.Today() && !today {
+			return ErrToday
 		}
 	}
 	return s.move(slug, date)

@@ -80,7 +80,7 @@ export function createViewer(host,{onPick}={}){
   scene.add(new THREE.AmbientLight('#ffffff',1.1),sun,shown,layerOf,marked);
   const controls=new THREE.OrbitControls(camera,canvas);
   controls.enableDamping=true;controls.dampingFactor=0.12;
-  let course=null,frame=0,hovered=null;
+  let course=null,frame=0,hovered=null,home=true; // home: nobody has moved the camera since reset
 
   function draw(){
     frame=0;
@@ -89,6 +89,7 @@ export function createViewer(host,{onPick}={}){
   }
   const ask=()=>{frame||=requestAnimationFrame(draw);};
   controls.addEventListener('change',ask);
+  controls.addEventListener('start',()=>{home=false;});
 
   function sizeLabels(){
     const s=2*Math.tan(FOV*Math.PI/360)*LABEL/Math.max(1,host.clientHeight);
@@ -98,6 +99,7 @@ export function createViewer(host,{onPick}={}){
     const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
     renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
     sizeLabels();
+    if(home)reset();
     draw(); // at once: setSize has just cleared the canvas
   }
   function reset(){
@@ -109,7 +111,7 @@ export function createViewer(host,{onPick}={}){
     camera.position.copy(controls.target).addScaledVector(FIRST_VIEW,far);
     camera.near=far/500;camera.far=far*12;camera.updateProjectionMatrix();
     controls.minDistance=far/50;controls.maxDistance=far*4;
-    controls.update();ask();
+    controls.update();home=true;ask();
   }
   function show(next,{keep=false}={}){
     const same=course&&String(course.bounds)===String(next.bounds);

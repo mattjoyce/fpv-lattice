@@ -21,7 +21,7 @@ Then open http://localhost:8090/builder/. Roll seeds until a course looks good, 
 it by hand. Save it and give it a date. Once a course's day has come (in UTC, for now) it can't be changed.
 
 Courses are saved in `data/courses`, which git ignores, so next week's courses stay secret. Back that folder up yourself.
-The builder answers only on your own machine; the public site never includes it.
+Run one builder at a time on that folder. It answers only on your own machine; the public site never includes it.
 
 ## Check a change
 

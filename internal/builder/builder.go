@@ -38,7 +38,6 @@ type saving struct {
 	Name    string         `json:"name"`
 	Replace bool           `json:"replace"`
 	Design  lattice.Design `json:"design"`
-	Edited  bool           `json:"edited"`
 }
 
 // New serves the public site's pages at /, the builder at /builder/, and the builder's API.
@@ -78,6 +77,7 @@ func onlyHere(next http.Handler) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'") // no page can put this one under its visitors' clicks
 		next.ServeHTTP(w, r)
 	})
 }
@@ -109,7 +109,7 @@ func (s server) save(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	slug, err := s.store.Save(courses.File{Name: in.Name, Edited: in.Edited, Course: c}, in.Replace)
+	slug, err := s.store.Save(courses.File{Name: in.Name, Edited: len(in.Design.GateFaces) != 0, Course: c}, in.Replace)
 	reply(w, map[string]string{"slug": slug}, err)
 }
 
@@ -120,10 +120,11 @@ func (s server) list(w http.ResponseWriter, _ *http.Request) {
 
 func (s server) date(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Date string `json:"date"`
+		Date  string `json:"date"`
+		Today bool   `json:"today"`
 	}
 	if read(w, r, &in) {
-		reply(w, struct{}{}, s.store.SetDate(r.PathValue("slug"), in.Date))
+		reply(w, struct{}{}, s.store.SetDate(r.PathValue("slug"), in.Date, in.Today))
 	}
 }
 
@@ -150,7 +151,7 @@ func reply(w http.ResponseWriter, v any, err error) {
 		return
 	case errors.Is(err, courses.ErrNotFound):
 		status = http.StatusNotFound
-	case errors.Is(err, courses.ErrExists), errors.Is(err, courses.ErrTaken), errors.Is(err, courses.ErrLocked):
+	case errors.Is(err, courses.ErrExists), errors.Is(err, courses.ErrTaken), errors.Is(err, courses.ErrToday), errors.Is(err, courses.ErrLocked):
 		status = http.StatusConflict
 	case errors.Is(err, lattice.ErrParams), errors.Is(err, courses.ErrName), errors.Is(err, courses.ErrDate):
 		status = http.StatusBadRequest
@@ -162,6 +163,9 @@ func reply(w http.ResponseWriter, v any, err error) {
 	body := map[string]any{"error": strings.TrimPrefix(err.Error(), "lattice: ")}
 	if errors.Is(err, courses.ErrExists) {
 		body["exists"] = true
+	}
+	if errors.Is(err, courses.ErrToday) {
+		body["today"] = true
 	}
 	send(w, status, body)
 }

@@ -61,6 +61,30 @@ const PORT='8097',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
     await page.locator('#saved input[type=date]').fill('2999-01-01');await page.press('#saved input[type=date]','Enter');await settle();
     assert.match(await status(),/is on 2999-01-01/);
 
+    // Two quick removals both count, and Save right after typing a seed saves that seed.
+    await page.click('#roll');await page.fill('[name=gates]','8');await page.press('[name=gates]','Tab');await settle();
+    let slow=true;
+    await page.route('**/api/build',async r=>{if(slow)await new Promise(f=>setTimeout(f,300));await r.continue();});
+    await page.evaluate(()=>{const x=document.querySelectorAll('#gates li button:last-child');x[0].click();x[1].click();});
+    await page.waitForTimeout(1000);assert.equal(await count(),6);
+    await page.fill('[name=name]','Second');await page.fill('[name=seed]','4321');await page.click('#form button:not([type])');
+    await page.waitForTimeout(1000);slow=false;
+    const file=slug=>page.evaluate(async s=>(await fetch(`/courses/${s}.json`)).json(),slug);
+    assert.equal((await file('second')).seed,4321);
+
+    // Undo after Open goes back to the course before, name and all, so Save can't put one course in another's place.
+    const before=JSON.stringify(await file('test-course'));
+    await page.locator('#saved li',{hasText:'Test course'}).getByText('Open').click();await settle();
+    await page.click('#undo');await settle();
+    assert.equal(await page.inputValue('[name=name]'),'Second');
+    await page.click('#form button:not([type])');await settle();
+    assert.equal(JSON.stringify(await file('test-course')),before);
+
+    // Half a date changes nothing.
+    const date=page.locator('#saved li',{hasText:'Test course'}).locator('input[type=date]');
+    await date.focus();await page.keyboard.press('Delete');await page.click('#reset');await settle();
+    assert.match(await status(),/not complete/);assert.equal(await date.inputValue(),'2999-01-01');
+
     const wheel=async(p,url)=>{
       await p.goto(url);await p.waitForTimeout(500);
       const c=p.locator('#view canvas'),was=await c.screenshot();
@@ -71,6 +95,11 @@ const PORT='8097',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
       assert.ok(was.equals(await c.screenshot()),'Reset view did not go back');
     };
     await wheel(page,SITE+'/?course=test-course');await shot('viewer');
+    // A window made narrow shows what a fresh one that size does.
+    const canvas=()=>page.locator('#view canvas').screenshot();
+    await page.goto(SITE+'/');await settle();await page.setViewportSize({width:500,height:800});await settle();
+    const narrowed=await canvas();await page.reload();await settle();
+    assert.ok(narrowed.equals(await canvas()),'the course was not fitted to the narrower window');
     const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:2});
     phone.on('pageerror',e=>errors.push(String(e)));
     await wheel(phone,SITE+'/');
