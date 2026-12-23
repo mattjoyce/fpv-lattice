@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Course builder</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="builder.css">
+<body>
+<form id="form" class="panel" autocomplete="off">
+  <h1>Course builder</h1>
+  <fieldset><legend>Lattice</legend>
+    <div class="three">
+      <label>Width<input name="width" type="number" min="1" max="6" required></label>
+      <label>Length<input name="length" type="number" min="1" max="6" required></label>
+      <label>Height<input name="height" type="number" min="1" max="6" required></label>
+    </div>
+    <p class="hint">In cells. Each cell, in metres:</p>
+    <div class="three">
+      <label>Width<input name="cw" type="number" min="0.5" max="10" step="0.5" required></label>
+      <label>Length<input name="cl" type="number" min="0.5" max="10" step="0.5" required></label>
+      <label>Height<input name="ch" type="number" min="0.5" max="10" step="0.5" required></label>
+    </div>
+    <div class="three">
+      <label>Beams, cm<input name="beam" type="number" min="0.5" max="30" step="0.1" placeholder="auto"></label>
+      <label>Beams kept, %<input name="struts" type="number" min="60" max="100" required></label>
+    </div>
+  </fieldset>
+  <fieldset><legend>Gates and walls</legend>
+    <div class="three">
+      <label>Gates<input name="gates" type="number" min="4" max="20" required></label>
+      <label>Opening, m<input name="gate" type="number" required></label>
+      <label>Walls, %<input name="walls" type="number" min="0" max="40" required></label>
+    </div>
+    <label class="tick"><input name="full" type="checkbox"> Gates fill the whole face</label>
+    <div class="row">
+      <label>Seed<input name="seed" type="number" min="1" max="2147483646" required></label>
+      <button type="button" id="roll">Roll</button>
+      <button type="button" id="undo" disabled>Undo</button>
+    </div>
+    <p class="hint" id="edited" hidden>Adjusted by hand. A new seed, lattice size, gate count or wall share starts the gates again; Undo brings them back.</p>
+  </fieldset>
+  <fieldset><legend>Gates</legend><ol id="gates"></ol></fieldset>
+  <fieldset><legend>Save</legend>
+    <div class="row"><label class="grow">Name<input name="name" maxlength="60"></label><button>Save</button></div>
+  </fieldset>
+  <fieldset><legend>Saved courses</legend><ul id="saved"></ul></fieldset>
+</form>
+<main>
+  <div class="tools" role="toolbar" aria-label="Adjust by hand">
+    <span class="tabs">
+      <button data-tool="" aria-pressed="true">Look</button><button data-tool="gate" aria-pressed="false">Place gates</button><button data-tool="wall" aria-pressed="false">Place walls</button>
+    </span>
+    <span id="layers" hidden>
+      <label>Layer <select id="axis"><option value="z">front to back</option><option value="x">left to right</option><option value="y">bottom to top</option></select></label>
+      <button id="less" aria-label="Previous layer">◀</button><output id="plane"></output><button id="more" aria-label="Next layer">▶</button>
+      <span class="hint" id="how"></span>
+    </span>
+    <button id="reset" class="right">Reset view</button>
+  </div>
+  <div class="view" id="view"></div>
+  <p id="status" role="status"></p>
+</main>
+<script type="module" src="builder.js"></script>

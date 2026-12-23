@@ -2,7 +2,7 @@
 
 Each step is usable by itself. Code moves over from a private trainer project only as a step needs it.
 
-## 1. Viewer
+## 1. Viewer (done)
 
 A page that shows one course. Three.js, no flight code.
 
@@ -10,12 +10,13 @@ A page that shows one course. Three.js, no flight code.
 - Beams, wall panels, numbered gates and START.
 - Reads a course file, the same one the game flies.
 
-## 2. Builder
+## 2. Builder (done)
 
 A private tool for making courses, with the viewer as its live preview.
 
 - Set width, length and height in cells, cell size, beam thickness, gate count and size, walls and seed.
 - Roll a new seed until one looks good, then save it as a course file.
+- Add or remove gates and walls by hand, one layer of the lattice at a time.
 - Put courses on dates, so a month can be ready ahead.
 - Not on the public site.
 
@@ -45,6 +46,5 @@ past course, so a later generator can't change it or its scores.
 
 ## Open questions
 
-- Can gates be placed by hand, or is choosing a seed enough?
 - When does the day change: midnight UTC, or somewhere else?
 - Where is it hosted?
