@@ -953,12 +953,12 @@ var RANGES = Object.freeze({
   vol: [-40, 6]
 });
 var SIZE = Object.freeze({
-  fsMax: [720, 420],
-  lag: [0.012, 0.03],
-  decay: [3.5, 6],
-  cog: [62, 84],
-  bbCenter: [4, 5],
-  elec: [4.5, 1.5]
+  fsMax: [720, 420, 240],
+  lag: [0.012, 0.03, 0.03],
+  decay: [3.5, 6, 8],
+  cog: [62, 84, 84],
+  bbCenter: [4, 5, 5],
+  elec: [4.5, 1.5, 0]
 });
 var CHARACTER = Object.freeze({
   imb: [-48, -36, -24],
@@ -988,7 +988,7 @@ function paramsFor(s, base = null) {
   if (!base) {
     const p2 = { ...BASELINE };
     for (const [k, r] of Object.entries(SIZE))
-      p2[k] = lerp(r[0], r[1], size);
+      p2[k] = across(r, size);
     for (const [k, r] of Object.entries(CHARACTER))
       p2[k] = across(r, character);
     for (const [k, r] of Object.entries(SPLIT))
@@ -1001,7 +1001,7 @@ function paramsFor(s, base = null) {
     p[k] = Math.max(lo, Math.min(hi, SCALED.has(k) ? p[k] * (to / from) : p[k] + (to - from)));
   };
   for (const [k, r] of Object.entries(SIZE))
-    move(k, lerp(r[0], r[1], base.size), lerp(r[0], r[1], size));
+    move(k, across(r, base.size), across(r, size));
   for (const [k, r] of Object.entries(CHARACTER))
     move(k, r[1], across(r, character));
   for (const [k, r] of Object.entries(SPLIT))

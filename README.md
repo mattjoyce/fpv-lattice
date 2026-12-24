@@ -29,7 +29,7 @@ Run one builder at a time on that folder. It answers only on your own machine; t
 ## Fly a course
 
 Run the builder and follow **Fly** beside a saved course. Plug in a radio (USB joystick mode) or game controller, or use the keyboard:
-W and S for throttle, A and D to turn, arrows to tilt. R starts again; Esc opens sticks, rates and camera.
+W and S for throttle, A and D to turn, arrows to tilt. R starts again; Esc opens the settings: motor sound, sticks, rates and camera.
 
 `flight/` holds the drone, the beams' collisions, the clock and the motor sound. After a change there, run `tools/build-flight.sh`
 and `bun tests/make-run.js > internal/scores/testdata/run.json`.

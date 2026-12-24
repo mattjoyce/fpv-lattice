@@ -19,6 +19,7 @@ const PORT='8096',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
       window.radio=null;navigator.getGamepads=()=>[window.radio];
       const raf=requestAnimationFrame.bind(window);let t=0;
       window.requestAnimationFrame=f=>raf(()=>f(t+=1000/60));performance.now=()=>t;
+      window.sounds=[];const Audio=window.AudioContext;window.AudioContext=class extends Audio{constructor(){super();window.sounds.push(this);}};
     });
     await page.goto(SITE+'/fly.html');await page.waitForSelector('#card:not([hidden])');
     assert.match(await page.textContent('#input'),/keyboard/);
@@ -60,9 +61,18 @@ const PORT='8096',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
     const centre=page.getByLabel('roll Centre, °/s');
     assert.equal(await centre.inputValue(),'70');await centre.fill('120');await centre.press('Tab');
     await shot('fly-settings');
+    assert.equal(await page.inputValue('#tone'),'0.5');await page.focus('#tone');await page.keyboard.press('Home');
+    await page.focus('#volume');await page.keyboard.press('ArrowRight');
+    // The sample is playing. Hiding the page stops the sound, and coming back starts it.
+    const hide=hidden=>page.evaluate(h=>{Object.defineProperty(document,'hidden',{value:h,configurable:true});document.dispatchEvent(new Event('visibilitychange'));},hidden);
+    const sound=state=>page.waitForFunction(s=>window.sounds.at(-1)?.state===s,state);
+    await sound('running');await hide(true);await sound('suspended');await hide(false);await sound('running');
     await page.getByRole('button',{name:'Done'}).click();
     await page.reload();await page.waitForSelector('#card:not([hidden])');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage['fpv-lattice']).rates.roll_rc_rate),12);
+    await page.click('#setup');
+    assert.deepEqual([await page.inputValue('#tone'),await page.inputValue('#volume')],['0','0.55']);
+    await page.getByRole('button',{name:'Done'}).click();
 
     // The finish: a stand-in game flies each gate in turn, the second run faster than the first.
     const real=fs.readFileSync(path.join(__dirname,'../web/flight.js'),'utf8');assert.match(real,/\n  createGame,/);
