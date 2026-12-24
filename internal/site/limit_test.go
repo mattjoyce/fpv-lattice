@@ -3,6 +3,7 @@ package site
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -31,11 +32,10 @@ func TestLimiter(t *testing.T) {
 	if at = at.Add(every); !l.allow("a") || l.allow("a") {
 		t.Error("the wait should give one run back, and only one")
 	}
-	for i := range forgetAt {
-		l.full[string(rune(i))+"x"] = at
-	}
-	if at = at.Add(time.Hour); !l.allow("c") || len(l.full) != 1 {
-		t.Errorf("%d visitors are still remembered", len(l.full))
+	for i := range 2 * most {
+		if l.allow(strconv.Itoa(i)); len(l.full) > most {
+			t.Fatalf("%d visitors are remembered", len(l.full))
+		}
 	}
 }
 

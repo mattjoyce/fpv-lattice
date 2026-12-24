@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"mime"
@@ -85,6 +86,7 @@ func tagged(web fs.FS) http.Handler {
 			return err
 		}
 		raw, err := fs.ReadFile(web, path)
+		sum.Write(fmt.Appendf(nil, "%s %d\n", path, len(raw)))
 		sum.Write(raw)
 		return err
 	})

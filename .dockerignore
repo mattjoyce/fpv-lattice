@@ -6,3 +6,8 @@
 !internal
 !web
 !builder
+**/.*
+**/*.md
+**/*_test.go
+web/courses/*
+!web/courses/sample.json

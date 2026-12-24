@@ -11,7 +11,7 @@ import (
 const (
 	burst     = 20
 	every     = 10 * time.Second
-	forgetAt  = 10_000 // visitors remembered before those with their full burst back are dropped
+	most      = 10_000 // visitors remembered; one more, and all are forgotten, which keeps this small and quick under a flood
 	homeBits6 = 64     // an IPv6 home has at least this prefix to itself
 )
 
@@ -29,12 +29,8 @@ func (l *limiter) allow(visitor string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
-	if len(l.full) >= forgetAt {
-		for who, at := range l.full {
-			if !at.After(now) {
-				delete(l.full, who)
-			}
-		}
+	if len(l.full) >= most {
+		clear(l.full)
 	}
 	at := l.full[visitor]
 	if at.Before(now) {
