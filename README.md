@@ -46,6 +46,12 @@ come, so `data/courses` can hold next month's.
 Scores are in `data/scores`, a folder for each day and a file for each level, with a run on each line. To take one off, delete its
 line and keep the commas right. Words in `data/scores/blocked.txt`, one a line, are refused in names. Back this folder up too.
 
+An address can send 20 runs at once and then one every 10 seconds.
+
+`Dockerfile` builds it as a container, with the courses and scores in `/data` and user 1000:1000. Behind Cloudflare, add
+`-ip-header CF-Connecting-IP`, or everyone counts as one address. Leave it off if visitors can reach the site directly, as they could
+send that header themselves.
+
 The game sends a run's flight path with it, and the server checks that the path goes through START and every gate, misses the beams
 and is no faster than the drone. That stops casual fakes, not determined ones.
 

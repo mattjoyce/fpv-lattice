@@ -46,7 +46,9 @@ Left for later: draw the leader's line in the course to chase. Paths are checked
 
 ## 6. Go public
 
-- Hosting and a domain, with a limit on how often one address can send runs. Try it with a few pilots for two weeks before sharing it widely.
+- A container on a home server, reached through a Cloudflare Tunnel. One address can send 20 runs at once, then one every 10 seconds.
+- Still to do: put it there, and back up the courses and scores somewhere else.
+- Try it with a few pilots for two weeks before sharing it widely.
 
 ## Course files
 
@@ -56,4 +58,3 @@ past course, so a later generator can't change it or its scores.
 ## Open questions
 
 - When does the day change? Midnight UTC for now.
-- Where is it hosted?
