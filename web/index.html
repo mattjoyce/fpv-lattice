@@ -2,9 +2,24 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A new FPV drone course to fly in your browser every day.">
 <title>fpv-lattice</title>
 <link rel="stylesheet" href="style.css">
-<body class="site">
-<header><h1 id="name">fpv-lattice</h1><p id="about">Drag to turn, scroll or pinch to zoom.</p><a id="fly" class="go">Fly this course</a><button id="reset">Reset view</button></header>
-<main class="view" id="view"><div class="message" id="message" role="status">Loading the course…</div></main>
+<link rel="stylesheet" href="index.css">
+<body>
+<header class="top"><h1>fpv-lattice</h1><p>A new drone course every day.</p><nav><a href="./" id="today" hidden>Today</a><a href="history.html" id="history" hidden>Past days</a></nav></header>
+<main>
+  <div class="view" id="view"><button id="reset">Reset view</button><div class="message" id="message" role="status">Loading the course…</div></div>
+  <aside id="panel" hidden>
+    <p id="date"></p>
+    <h2 id="name"></h2>
+    <div id="pick">
+      <p class="hint">Pick a level. Every level has the same gates in the same places.</p>
+      <table id="levels"></table>
+    </div>
+    <p id="about"></p>
+    <a id="fly" class="go">Fly</a>
+    <p class="hint" id="next"></p>
+  </aside>
+</main>
 <script type="module" src="index.js"></script>

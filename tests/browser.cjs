@@ -87,12 +87,12 @@ const PORT='8097',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
 
     const wheel=async(p,url)=>{
       await p.goto(url);await p.waitForTimeout(500);
-      const c=p.locator('#view canvas'),was=await c.screenshot();
+      const c=p.locator('#view canvas'),picture=()=>c.screenshot({mask:[p.locator('#reset')]}),was=await picture(); // the button lies over the canvas
       assert.equal(await p.textContent('#message'),'');
       await p.mouse.move(180,300);await p.mouse.wheel(0,-400);await p.waitForTimeout(700);
-      assert.ok(!was.equals(await c.screenshot()),'the wheel did not zoom');
+      assert.ok(!was.equals(await picture()),'the wheel did not zoom');
       await p.click('#reset');await p.waitForTimeout(500);
-      assert.ok(was.equals(await c.screenshot()),'Reset view did not go back');
+      assert.ok(was.equals(await picture()),'Reset view did not go back');
     };
     await wheel(page,SITE+'/?course=test-course');await shot('viewer');
     // A window made narrow shows what a fresh one that size does.

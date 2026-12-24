@@ -26,17 +26,24 @@ A private tool for making courses, with the viewer as its live preview.
 - One drone for everyone: the Air75. Pilots use their own rates.
 - START gate, course clock and splits. Gates in any order; a run ends when all are flown, so there is no miss to penalise.
 
-## 4. Scores
+## 4. Levels, front page and past days (done)
 
-- The first page shows today's course.
-- A name and a time, no accounts. Top 20 for today, and past days.
-- Separate tables for radio and keyboard.
+- Each day has nine levels: cells of 6, 3 and 1 m, with gates opening 100, 75 and 50% of the face. The gates and walls are the same.
+- The front page shows today's course and its levels. A calendar leads to every past day.
+- A crash costs 2 seconds.
+
+## 5. Scores
+
+- Each level of each day has a table of its top 100 runs: rank, name, time. No accounts; you type a name, as on an arcade machine.
+- Every run counts, so a name can be there many times.
+- One table for radio and keyboard, with an icon for which.
+- Past days still take scores. A run flown on the day itself is marked.
 - Each score uploads its flight path. The server checks that it passes the gates at speeds the drone can reach. This stops casual
   fakes, not determined ones.
 - The leader's line is drawn in the course to chase.
 - A name filter, and a way to delete entries.
 
-## 5. Go public
+## 6. Go public
 
 - Hosting and a domain. Try it with a few pilots for two weeks before sharing it widely.
 
@@ -47,5 +54,5 @@ past course, so a later generator can't change it or its scores.
 
 ## Open questions
 
-- When does the day change: midnight UTC, or somewhere else?
+- When does the day change? Midnight UTC for now.
 - Where is it hosted?

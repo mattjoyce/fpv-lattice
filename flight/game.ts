@@ -1,3 +1,4 @@
+import {PENALTY} from '../web/rules.js';
 import {startRing} from '../web/shape.js';
 import {boxContact} from './boxes.ts';
 import type {Box} from './boxes.ts';
@@ -8,8 +9,8 @@ import {touchClass,KNOCK,CRASH,PUSH_CLEAR,TOUCH_QUIET} from './touch.ts';
    and sticks give the same flight.
 
    The clock starts through START, from the front, and stops when the last gate is flown. Gates are flown in any order, from either
-   side. A crash puts the quad back where it was about a second before, with the clock running; before START it goes back to the launch
-   spot. After a restart nothing moves until the throttle has been down.
+   side. A crash puts the quad back where it was about a second before, with the clock running and PENALTY added to it; before START it
+   goes back to the launch spot at no cost. After a restart nothing moves until the throttle has been down.
 
    step(sticks, seconds) flies on and returns what happened: {type: 'start' | 'gate' | 'finish' | 'crash' | 'touch' | 'knock'}, gate
    with i (its index), n (how many are flown) and time, finish with time. sticks are roll, pitch (forward +) and yaw, -1 to 1, and thr, 0 to 1. */
@@ -88,7 +89,7 @@ export function createGame(core:any,course:Course,rates:object){
     const back=safe[0];
     if(startAt===null||!back){put(launch,[0,Math.sin(-start.h/2),0,Math.cos(-start.h/2)]);safe=[];}
     else {put(back.pos,back.q);safe=[{...back,t:ticks*STEP}];}
-    if(startAt!==null&&endAt===null)crashes++;
+    if(startAt!==null&&endAt===null){crashes++;startAt-=PENALTY/STEP;} // as if it had started that much sooner
   }
   /* A graze or a gentle hit bounces, and the core takes the knock. False: it was a crash. */
   function bounce(hit:NonNullable<ReturnType<typeof boxContact>>,near:Box[],from:Vec,out:Happening[]){
