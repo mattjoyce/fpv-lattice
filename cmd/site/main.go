@@ -11,20 +11,26 @@ import (
 
 	fpvlattice "github.com/mattjoyce/fpv-lattice"
 	"github.com/mattjoyce/fpv-lattice/internal/courses"
+	"github.com/mattjoyce/fpv-lattice/internal/scores"
 	"github.com/mattjoyce/fpv-lattice/internal/site"
 )
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "address to answer on")
 	data := flag.String("data", "data/courses", "folder of saved courses")
+	table := flag.String("scores", "data/scores", "folder of score tables")
 	flag.Parse()
-	if err := run(*addr, *data); err != nil {
+	if err := run(*addr, *data, *table); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(addr, data string) error {
+func run(addr, data, table string) error {
 	store, err := courses.Open(data)
+	if err != nil {
+		return err
+	}
+	tables, err := scores.Open(table)
 	if err != nil {
 		return err
 	}
@@ -33,7 +39,7 @@ func run(addr, data string) error {
 		return err
 	}
 	fmt.Printf("Site: http://%s/\n", addr)
-	srv := &http.Server{Addr: addr, Handler: site.New(store, web),
+	srv := &http.Server{Addr: addr, Handler: site.New(store, tables, web),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: time.Minute, IdleTimeout: 2 * time.Minute}
 	return srv.ListenAndServe()
 }

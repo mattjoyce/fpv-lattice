@@ -17,6 +17,12 @@ body{overflow:hidden}
 #splits{list-style:none;display:flex;flex-wrap:wrap;gap:6px;padding:0;font-variant-numeric:tabular-nums}
 #splits li{background:#0e171c;border-radius:6px;padding:3px 8px}
 #splits:empty{display:none}
+#sign label{display:block;font-size:20px;font-weight:700;color:var(--gate);margin-bottom:6px}
+#sign{margin-bottom:12px}
+#who{font-size:20px;width:220px;text-transform:none}
+#placed:empty{display:none}
+#placed{font-weight:600}
+#board{max-height:240px;overflow-y:auto;margin-bottom:12px}
 .hint{color:var(--dim);font-size:14px}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--edge);border-radius:12px;width:min(560px,calc(100% - 24px));padding:20px}
 dialog::backdrop{background:#0009}

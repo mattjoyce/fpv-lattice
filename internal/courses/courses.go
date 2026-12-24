@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mattjoyce/fpv-lattice/internal/files"
 	"github.com/mattjoyce/fpv-lattice/internal/lattice"
 )
 
@@ -334,22 +335,10 @@ func (s *Store) move(slug, date string) error {
 	return s.write(filepath.Join(s.dir, scheduleFile), dates)
 }
 
-// write replaces path in one step, so a crash can't leave half a file.
 func (s *Store) write(path string, v any) error {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(s.dir, ".new-*")
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(append(raw, '\n'))
-	if err = errors.Join(err, tmp.Sync(), tmp.Close()); err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
-		return errors.Join(err, os.Remove(tmp.Name()))
-	}
-	return nil
+	return files.Replace(path, append(raw, '\n'))
 }

@@ -111,15 +111,15 @@ func (p Params) Faces() []Face {
 	out := make([]Face, 0, len(g.faces))
 	for _, f := range g.faces {
 		c := g.faceCentre(f)
-		width, height := openingAxes(f.axis)
+		width, height := OpeningAxes(f.axis)
 		out = append(out, Face{Face: f.id(), Axis: string("xyz"[f.axis]), Plane: f.plane, X: c[0], Y: c[1], Z: c[2],
 			Width: g.sides[width], Height: g.sides[height]})
 	}
 	return out
 }
 
-// openingAxes are the world axes an opening's width and height lie along, on a face facing axis.
-func openingAxes(axis int) (width, height int) {
+// OpeningAxes are the world axes an opening's width and height lie along, on a face facing axis.
+func OpeningAxes(axis int) (width, height int) {
 	switch axis {
 	case 0:
 		return 2, 1

@@ -13,7 +13,7 @@ import {touchClass,KNOCK,CRASH,PUSH_CLEAR,TOUCH_QUIET} from './touch.ts';
    goes back to the launch spot at no cost. After a restart nothing moves until the throttle has been down.
 
    step(sticks, seconds) flies on and returns what happened: {type: 'start' | 'gate' | 'finish' | 'crash' | 'touch' | 'knock'}, gate
-   with i (its index), n (how many are flown) and time, finish with time. sticks are roll, pitch (forward +) and yaw, -1 to 1, and thr, 0 to 1. */
+   with i (its index), n (how many are flown) and time, finish with time. track is a finished run's flight path, for the score table. sticks are roll, pitch (forward +) and yaw, -1 to 1, and thr, 0 to 1. */
 type Vec = [number,number,number];
 type Quat = [number,number,number,number];
 type Sticks = {roll:number,pitch:number,yaw:number,thr:number};
@@ -29,6 +29,9 @@ const REST=0.06;             // m, the quad's centre above the ground when put d
 const REWIND=1, KEEP=0.05;   // s: how far a crash goes back, and between the places kept for it
 const AIR_CLEAR=0.5;         // m above the ground a place to go back to must be, for 4 m cells and up
 const CEILING=20;            // m above the lattice
+const SAMPLE=10, LEAD=5;     // steps: between the path's points, and how far its first and last lie beyond the lines they cross
+const UNIT=1e-4;             // m, the path's grid
+const LONGEST=600;           // s of flying; a longer run keeps no path
 const ARMED_THR=0.05;
 const NEAR=1;                // m around the quad in which boxes are looked at; far more than one step
 const AXES={x:0,y:1,z:2}, ACROSS={x:[2,1],y:[0,2],z:[0,1]};
@@ -59,6 +62,7 @@ export function createGame(core:any,course:Course,rates:object){
   let before:Pose={pos:[...launch],q:[0,0,0,1]},owed=0; // owed: steps, less than one
   let ticks=0,startAt:number|null=null,endAt:number|null=null,armed=false,crashes=0;
   let flown:boolean[]=[],splits:number[]=[],safe:{t:number,pos:Vec,q:Quat}[]=[],lastTouch={t:-1,cls:0};
+  let path:{t:number,pos:Vec}[]=[],startsAt=0,jumps:number[]=[]; // jumps: the points a crash put it at
   core.airframe('air75');
   const size=core.hull;
 
@@ -70,12 +74,31 @@ export function createGame(core:any,course:Course,rates:object){
     put(launch,[0,Math.sin(-start.h/2),0,Math.cos(-start.h/2)]);
     owed=ticks=crashes=0;startAt=endAt=null;armed=false;
     flown=course.targets.map(()=>false);splits=[];safe=[];lastTouch={t:-1,cls:0};
+    path=[];jumps=[];
   }
   const clock=()=>startAt===null?0:((endAt??ticks)-startAt)*STEP;
 
   const nearby=([x,y,z]:Vec)=>boxes.filter(b=>
     Math.abs(x-b[0])<b[2]+NEAR&&Math.abs(z-b[1])<b[3]+NEAR&&y>b[6]-NEAR&&y<b[7]+NEAR);
 
+  /* The path of a run, for the server to check: the launch and the places a crash could go back to, then START, then a point every
+     SAMPLE steps and either side of each gate. The points at START and the last gate lie LEAD steps beyond the line, on the same
+     straight, so rounding can't put them on the wrong side of it. */
+  const record=(t:number,pos:Vec)=>{if(t>path.at(-1)!.t)path.push({t,pos:[...pos]});};
+  const beyond=(a:Vec,b:Vec,steps:number)=>b.map((v,i)=>v+(v-a[i])*steps) as Vec;
+  function recordStart(a:Vec,b:Vec){
+    path=[{t:0,pos:launch},...safe.map(p=>({t:Math.round(p.t/STEP),pos:p.pos})).filter(p=>p.t>0&&p.t<ticks-1-LEAD)];
+    startsAt=path.length;
+    record(ticks-1-LEAD,beyond(b,a,LEAD));record(ticks+LEAD,beyond(a,b,LEAD));
+  }
+  function track(){
+    if(endAt===null||path.at(-1)!.t-path[startsAt].t>LONGEST/STEP)return null;
+    let was=[0,0,0,0];
+    return {start:startsAt,jumps:[...jumps],path:path.flatMap(({t,pos})=>{
+      const now=[t,...pos.map(v=>Math.round(v/UNIT))],step=now.map((v,i)=>v-was[i]);was=now;
+      return step;
+    })};
+  }
   /* Keep clear places in the air to go back to: about a second of them, or the last one before a stretch close to the beams. */
   function remember(near:Box[]){
     const t=ticks*STEP,[x,y,z]=s.pos;
@@ -86,10 +109,11 @@ export function createGame(core:any,course:Course,rates:object){
   /* Back along the way it came, to a place it has flown through. */
   function crash(out:Happening[]){
     out.push({type:'crash'});
-    const back=safe[0];
+    const back=safe[0],running=startAt!==null&&endAt===null;
+    if(running)record(ticks,before.pos);
     if(startAt===null||!back){put(launch,[0,Math.sin(-start.h/2),0,Math.cos(-start.h/2)]);safe=[];}
     else {put(back.pos,back.q);safe=[{...back,t:ticks*STEP}];}
-    if(startAt!==null&&endAt===null){crashes++;startAt-=PENALTY/STEP;} // as if it had started that much sooner
+    if(running){crashes++;startAt!-=PENALTY/STEP;jumps.push(path.length);path.push({t:Math.max(ticks,path.at(-1)!.t),pos:[...s.pos]});} // as if it had started that much sooner
   }
   /* A graze or a gentle hit bounces, and the core takes the knock. False: it was a crash. */
   function bounce(hit:NonNullable<ReturnType<typeof boxContact>>,near:Box[],from:Vec,out:Happening[]){
@@ -112,7 +136,7 @@ export function createGame(core:any,course:Course,rates:object){
       const side=(p:Vec)=>(p[0]-start.x)*ahead[0]+(p[2]-start.z)*ahead[1],from=side(a),to=side(b);
       if(from<0&&to>=0){
         const t=from/(from-to),at=a.map((v,i)=>v+(b[i]-v)*t);
-        if(Math.hypot(at[0]-start.x,at[1]-start.y,at[2]-start.z)<=start.r){startAt=ticks-1+t;out.push({type:'start'});}
+        if(Math.hypot(at[0]-start.x,at[1]-start.y,at[2]-start.z)<=start.r){startAt=ticks-1+t;out.push({type:'start'});recordStart(a,b);}
       }
       return;
     }
@@ -122,8 +146,11 @@ export function createGame(core:any,course:Course,rates:object){
       const time=(ticks-1+t!-startAt)*STEP;
       flown[i]=true;splits.push(time);
       out.push({type:'gate',i,n:splits.length,time});
-      if(splits.length===flown.length){endAt=ticks-1+t!;out.push({type:'finish',time});}
+      record(ticks-1,a);
+      if(splits.length===flown.length){endAt=ticks-1+t!;record(ticks+LEAD,beyond(a,b,LEAD));out.push({type:'finish',time});}
+      else record(ticks,b);
     }
+    if(endAt===null&&ticks-path.at(-1)!.t>=SAMPLE&&ticks-path[startsAt].t<=LONGEST/STEP+SAMPLE)record(ticks,b);
   }
   function tick(sticks:Sticks,out:Happening[]){
     const from:Vec=[...s.pos],near=nearby(from);
@@ -158,6 +185,7 @@ export function createGame(core:any,course:Course,rates:object){
       return {pos:mix(before.pos,s.pos) as Vec,q:q.map(v=>v/l) as Quat};
     },
     get state(){return s;},get flown(){return flown;},get splits(){return splits;},get crashes(){return crashes;},get armed(){return armed;},
+    get track(){return track();},
     get time(){return clock();},get started(){return startAt!==null;},get finished(){return endAt!==null;},
   };
 }

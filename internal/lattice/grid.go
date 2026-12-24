@@ -414,7 +414,7 @@ func (g grid) gateAt(f face) Gate {
 	gate := Gate{Face: f.id(), Axis: string("xyz"[f.axis]), X: c[0], Y: c[1], Z: c[2], Normal: nrm, Size: g.gate,
 		Outer: g.outer(f), Where: g.where(f)}
 	if g.fullFace {
-		width, height := openingAxes(f.axis)
+		width, height := OpeningAxes(f.axis)
 		gate.Width = g.sides[width] - 2*g.half[height]
 		gate.Height = g.sides[height] - 2*g.half[width]
 	}

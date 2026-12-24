@@ -1,6 +1,6 @@
 /* Where a course's parts are, as plain numbers: no Three.js, so it can be tested on its own. */
 
-/* The world axes a face's width and height lie along, by the axis it faces (the same as openingAxes in internal/lattice). */
+/* The world axes a face's width and height lie along, by the axis it faces (the same as OpeningAxes in internal/lattice). */
 const ACROSS={x:[2,1],y:[0,2],z:[0,1]};
 
 /* The four corners of a width by height rectangle centred on a face, in order round it. */

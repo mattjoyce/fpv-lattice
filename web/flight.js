@@ -675,6 +675,10 @@ var REWIND = 1;
 var KEEP = 0.05;
 var AIR_CLEAR = 0.5;
 var CEILING = 20;
+var SAMPLE = 10;
+var LEAD = 5;
+var UNIT = 0.0001;
+var LONGEST = 600;
 var ARMED_THR = 0.05;
 var NEAR = 1;
 var AXES = { x: 0, y: 1, z: 2 };
@@ -703,6 +707,7 @@ function createGame(core, course, rates) {
   let before = { pos: [...launch], q: [0, 0, 0, 1] }, owed = 0;
   let ticks = 0, startAt = null, endAt = null, armed = false, crashes = 0;
   let flown = [], splits = [], safe = [], lastTouch = { t: -1, cls: 0 };
+  let path = [], startsAt = 0, jumps = [];
   core.airframe("air75");
   const size = core.hull;
   function put(pos, q) {
@@ -722,9 +727,32 @@ function createGame(core, course, rates) {
     splits = [];
     safe = [];
     lastTouch = { t: -1, cls: 0 };
+    path = [];
+    jumps = [];
   }
   const clock = () => startAt === null ? 0 : ((endAt ?? ticks) - startAt) * STEP;
   const nearby = ([x, y, z]) => boxes.filter((b) => Math.abs(x - b[0]) < b[2] + NEAR && Math.abs(z - b[1]) < b[3] + NEAR && y > b[6] - NEAR && y < b[7] + NEAR);
+  const record = (t, pos) => {
+    if (t > path.at(-1).t)
+      path.push({ t, pos: [...pos] });
+  };
+  const beyond = (a, b, steps) => b.map((v, i) => v + (v - a[i]) * steps);
+  function recordStart(a, b) {
+    path = [{ t: 0, pos: launch }, ...safe.map((p) => ({ t: Math.round(p.t / STEP), pos: p.pos })).filter((p) => p.t > 0 && p.t < ticks - 1 - LEAD)];
+    startsAt = path.length;
+    record(ticks - 1 - LEAD, beyond(b, a, LEAD));
+    record(ticks + LEAD, beyond(a, b, LEAD));
+  }
+  function track() {
+    if (endAt === null || path.at(-1).t - path[startsAt].t > LONGEST / STEP)
+      return null;
+    let was = [0, 0, 0, 0];
+    return { start: startsAt, jumps: [...jumps], path: path.flatMap(({ t, pos }) => {
+      const now = [t, ...pos.map((v) => Math.round(v / UNIT))], step2 = now.map((v, i) => v - was[i]);
+      was = now;
+      return step2;
+    }) };
+  }
   function remember(near) {
     const t = ticks * STEP, [x, y, z] = s.pos;
     while (safe.length > 1 && safe[1].t <= t - REWIND)
@@ -735,7 +763,9 @@ function createGame(core, course, rates) {
   }
   function crash(out) {
     out.push({ type: "crash" });
-    const back = safe[0];
+    const back = safe[0], running = startAt !== null && endAt === null;
+    if (running)
+      record(ticks, before.pos);
     if (startAt === null || !back) {
       put(launch, [0, Math.sin(-start.h / 2), 0, Math.cos(-start.h / 2)]);
       safe = [];
@@ -743,9 +773,11 @@ function createGame(core, course, rates) {
       put(back.pos, back.q);
       safe = [{ ...back, t: ticks * STEP }];
     }
-    if (startAt !== null && endAt === null) {
+    if (running) {
       crashes++;
       startAt -= PENALTY / STEP;
+      jumps.push(path.length);
+      path.push({ t: Math.max(ticks, path.at(-1).t), pos: [...s.pos] });
     }
   }
   function bounce(hit, near, from, out) {
@@ -775,6 +807,7 @@ function createGame(core, course, rates) {
         if (Math.hypot(at[0] - start.x, at[1] - start.y, at[2] - start.z) <= start.r) {
           startAt = ticks - 1 + t;
           out.push({ type: "start" });
+          recordStart(a, b);
         }
       }
       return;
@@ -787,11 +820,16 @@ function createGame(core, course, rates) {
       flown[i] = true;
       splits.push(time);
       out.push({ type: "gate", i, n: splits.length, time });
+      record(ticks - 1, a);
       if (splits.length === flown.length) {
         endAt = ticks - 1 + t;
+        record(ticks + LEAD, beyond(a, b, LEAD));
         out.push({ type: "finish", time });
-      }
+      } else
+        record(ticks, b);
     }
+    if (endAt === null && ticks - path.at(-1).t >= SAMPLE && ticks - path[startsAt].t <= LONGEST / STEP + SAMPLE)
+      record(ticks, b);
   }
   function tick(sticks, out) {
     const from = [...s.pos], near = nearby(from);
@@ -841,6 +879,9 @@ function createGame(core, course, rates) {
     },
     get armed() {
       return armed;
+    },
+    get track() {
+      return track();
     },
     get time() {
       return clock();

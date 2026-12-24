@@ -9,9 +9,11 @@ For whoever picks this up next. [README](README.md) says how to run it; [PLAN](P
 - `internal/builder/`, `cmd/builder/`: the local-only builder server, port 8090.
 - `internal/lattice/levels.go`: the nine levels. They are saved in the course file; a day's are never rebuilt.
 - `internal/site/`, `cmd/site/`: the public server, port 8080. It reads the same folder and serves only days that have come.
+- `internal/scores/`: the tables (`scores.go`) and the check on a run's flight path (`run.go`). `track` in `game.ts` records the path.
 - `builder/`: the builder page. Every action goes through one `turn()` queue, so two can't overlap.
 - `web/`: the public pages. `shape.js` is pure geometry, `parts.js` the shared Three.js parts, `fly*.js` and `controls.js` the fly page,
-  `index.js` the front page, `history.js` the calendar, `day.js` what they share, `rules.js` the crash penalty.
+  `index.js` the front page, `history.js` the calendar, `day.js` what they share, `scores.js` the tables,
+  `rules.js` the crash penalty.
 - `flight/`: the game itself, bundled into `web/flight.js`. `game.ts` has the rules: `createGame(core, course, rates)`, then
   `step(sticks, seconds)` returns events.
 - `third_party/bfsim/`: how `web/sim.wasm` is built, with the Air75 patch.
@@ -47,6 +49,8 @@ Go has no dependencies. The pages are plain JS modules; only `flight/` is bundle
 
 ## Things that trip you up
 
+- The crash penalty, step length and START ring are in both the game and `internal/scores/run.go`. A Go test on a run recorded by
+  `tests/make-run.js` fails if they drift apart. `tests/pilot.js` finds a way round any course, for tests.
 - The 1 m levels state their beam thickness (the usual 7.5 cm): only stated beams leave room for a 75% opening.
 - Rolling a seed with full-face gates gives another layout about once in 1,000 seeds, so levels name their faces instead of rolling.
 - After changing `flight/`, run `tools/build-flight.sh`. A test fails if the bundle is old.

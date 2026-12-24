@@ -1,4 +1,5 @@
 import {CELLS,OPENINGS,bestOf,courseAt,courseFile,dayName,levelId,levelName,pageFor,secs,store} from './day.js';
+import {dayScores,showTable} from './scores.js';
 import {createViewer} from './viewer.js';
 
 /* The front page: a day's course with its nine levels. ?course=<day> shows that day, and without one the newest; &level= picks one. */
@@ -13,18 +14,19 @@ async function daysSoFar(){
 }
 const bestAt=course=>Math.min(...['radio','keyboard'].map(kind=>bestOf(course,kind)?.time??Infinity));
 
-function levelTable(file,pick){
+/* The levels, each with its leader and your own best. */
+function levelTable(file,scores,pick){
   const head=document.createElement('tr');head.append(document.createElement('th'));
   head.append(...OPENINGS.map(o=>Object.assign(document.createElement('th'),{textContent:`${o}% gate`,scope:'col'})));
   $('levels').replaceChildren(head,...CELLS.map((cell,i)=>{
     const tr=document.createElement('tr');
     tr.append(Object.assign(document.createElement('th'),{textContent:`${cell} m`,scope:'row'}));
     OPENINGS.forEach((opening,j)=>{
-      const id=levelId(cell,opening),best=bestAt(courseAt(file,id)),b=document.createElement('button'),small=document.createElement('small');
-      small.textContent=best<Infinity?'your best':'';
-      b.append(best<Infinity?secs(best):'–',small);
+      const id=levelId(cell,opening),best=bestAt(courseAt(file,id)),top=scores?.[id]?.[0],b=document.createElement('button');
+      const small=text=>Object.assign(document.createElement('small'),{textContent:text});
+      b.append(top?secs(top.time):'–',small(top?.name??''),small(best<Infinity?`you ${secs(best)}`:''));
       b.dataset.level=id;b.dataset.hard=i+j;b.onclick=()=>pick(id);
-      b.setAttribute('aria-label',`${levelName(id)}${best<Infinity?`, your best ${secs(best)}`:', not flown yet'}`);
+      b.setAttribute('aria-label',levelName(id)+(top?`, ${top.name} leads with ${secs(top.time)}`:', nobody has flown it yet')+(best<Infinity?`, your best ${secs(best)}`:''));
       tr.insertCell().append(b);
     });
     return tr;
@@ -40,6 +42,7 @@ function nextDay(){
 async function load(){
   const {today,days}=await daysSoFar(),name=asked.get('course')??days[0]?.date??'sample',file=await courseFile(name);
   if(!file)return say('There is no course with that name.');
+  const scores=await dayScores(name).catch(error=>{console.error(error);return null;}); // the course can be flown without them
   const viewer=createViewer($('view')),isDay=days.some(d=>d.date===name);
   $('reset').onclick=()=>viewer.reset();
   $('history').hidden=!days.length;$('today').hidden=!days.length||name===days[0].date;
@@ -52,6 +55,9 @@ async function load(){
     viewer.show(course,{keep:true});
     $('about').textContent=`${t.length} gates about ${m(Math.min(g.width??g.size,g.height??g.size))} m wide, in a lattice ${m(b[3]-b[0])} × ${m(b[5]-b[2])} m and ${m(b[4])} m tall. The drone is 0.1 m across.`;
     $('fly').href=pageFor('fly.html',name,level);
+    const table=scores?.[level]??[];
+    $('top').hidden=!scores;$('key').hidden=!table.some(e=>e.on_day);
+    $('none').textContent=table.length?'':'Nobody yet. Be the first.';showTable($('scores'),table);
     for(const x of $('levels').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x.dataset.level===level));
   }
   $('panel').hidden=false;
@@ -60,7 +66,7 @@ async function load(){
     show(level);store.set('level',level);
     history.replaceState(null,'',pageFor('./',name,level)); // so a reload, a link or Back from flying comes to this level
   };
-  levelTable(file,pick);
+  levelTable(file,scores,pick);
   const first=[asked.get('level'),store.get('level'),levelId(CELLS[0],OPENINGS[0])].find(id=>id&&courseAt(file,id));
   show(first);say('');
 }
