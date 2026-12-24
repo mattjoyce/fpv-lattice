@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fly</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="fly.css">
+<body>
+<main class="view" id="view">
+  <div class="hud" id="hud" hidden>
+    <div id="clock">0.00</div>
+    <div id="gates"></div>
+    <div id="split" role="status"></div>
+    <div id="marker"><span></span></div>
+    <div id="dot"></div>
+    <div id="note"></div>
+  </div>
+  <section class="card" id="card" hidden>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <ol id="splits"></ol>
+    <p class="hint" id="input"></p>
+    <div class="row"><button id="go"></button><button id="setup">Sticks and rates</button><a id="look">Look round the course</a></div>
+  </section>
+  <div class="message" id="message" role="status">Loading the course…</div>
+</main>
+<dialog id="settings">
+  <form method="dialog">
+    <h1>Sticks and rates</h1>
+    <h2>Sticks</h2>
+    <p class="hint" id="pad"></p>
+    <table id="axes"></table>
+    <h2>Rates</h2>
+    <p><label>Type <select id="type"><option value="ACTUAL">Actual</option><option value="BETAFLIGHT">Betaflight</option></select></label>
+      <button type="button" id="stock">Air75 stock rates</button></p>
+    <table id="rates"></table>
+    <h2>View and sound</h2>
+    <div class="three">
+      <label>Camera angle, °<input id="cam" type="number" min="0" max="60"></label>
+      <label>Field of view, °<input id="fov" type="number" min="70" max="150"></label>
+      <label>Motor sound<input id="volume" type="range" min="0" max="1" step="0.05"></label>
+    </div>
+    <p class="right"><button>Done</button></p>
+  </form>
+</dialog>
+<script type="module" src="fly.js"></script>

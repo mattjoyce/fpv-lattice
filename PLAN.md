@@ -20,14 +20,15 @@ A private tool for making courses, with the viewer as its live preview.
 - Put courses on dates, so a month can be ready ahead.
 - Not on the public site.
 
-## 3. Fly it
+## 3. Fly it (first version done)
 
-- Today's course in the browser, with a radio, gamepad or keyboard.
+- A course in the browser, with a radio, gamepad or keyboard.
 - One drone for everyone: the Air75. Pilots use their own rates.
-- START gate, course clock, splits and miss penalty.
+- START gate, course clock and splits. Gates in any order; a run ends when all are flown, so there is no miss to penalise.
 
 ## 4. Scores
 
+- The first page shows today's course.
 - A name and a time, no accounts. Top 20 for today, and past days.
 - Separate tables for radio and keyboard.
 - Each score uploads its flight path. The server checks that it passes the gates at speeds the drone can reach. This stops casual

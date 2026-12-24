@@ -12,6 +12,7 @@ async function load(){
   const course=await answer.json();
   const viewer=createViewer($('view'));
   viewer.show(course);
+  $('fly').href=`fly.html?course=${name}`;
   $('reset').onclick=()=>viewer.reset();
   $('name').textContent=document.title=course.name;
   $('about').textContent=`${course.targets.length} gates. Drag to turn, scroll or pinch to zoom.`;

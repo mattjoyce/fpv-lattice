@@ -1,0 +1,40 @@
+/* A Betaflight tune for an Air75 II class whoop: filters, PIDs, TPA and simplified tuning. Lines that describe a real board (its
+   mounting, motor protocol, switches) are left out: the simulated one has none. */
+export const AIR75_PID_TUNE=`
+set gyro_lpf1_static_hz = 0
+set gyro_lpf2_static_hz = 550
+set dyn_notch_count = 2
+set dyn_notch_q = 450
+set dyn_notch_max_hz = 500
+set gyro_lpf1_dyn_min_hz = 0
+set gyro_lpf1_dyn_max_hz = 550
+set dshot_bidir = ON
+set motor_poles = 12
+set simplified_gyro_filter_multiplier = 110
+set anti_gravity_gain = 60
+set throttle_boost = 0
+set p_pitch = 33
+set i_pitch = 59
+set d_pitch = 21
+set f_pitch = 35
+set p_roll = 33
+set i_roll = 60
+set d_roll = 21
+set f_roll = 35
+set p_yaw = 33
+set i_yaw = 60
+set f_yaw = 35
+set d_max_roll = 23
+set d_max_pitch = 24
+set d_max_gain = 35
+set auto_profile_cell_count = 1
+set feedforward_jitter_factor = 5
+set simplified_master_multiplier = 75
+set simplified_d_gain = 95
+set simplified_d_max_gain = 35
+set simplified_feedforward_gain = 40
+set simplified_pitch_d_gain = 90
+set simplified_pitch_pi_gain = 95
+set tpa_rate = 60
+set tpa_breakpoint = 1220
+`;
