@@ -9,7 +9,7 @@ import {touchClass,KNOCK,CRASH,PUSH_CLEAR,TOUCH_QUIET} from './touch.ts';
 
    The clock starts through START, from the front, and stops when the last gate is flown. Gates are flown in any order, from either
    side. A crash puts the quad back where it was about a second before, with the clock running; before START it goes back to the launch
-   spot. The quad's motors stay off after a restart until the throttle has been down.
+   spot. After a restart nothing moves until the throttle has been down.
 
    step(sticks, seconds) flies on and returns what happened: {type: 'start' | 'gate' | 'finish' | 'crash' | 'touch' | 'knock'}, gate
    with i (its index), n (how many are flown) and time, finish with time. sticks are roll, pitch (forward +) and yaw, -1 to 1, and thr, 0 to 1. */
@@ -55,7 +55,7 @@ export function createGame(core:any,course:Course,rates:object){
   const launch:Vec=[start.x-ahead[0]*LAUNCH_BACK*scale,REST,start.z-ahead[1]*LAUNCH_BACK*scale];
   const params={rateProfile:rates,grav:1,drag:1,ceiling:course.bounds[4]+CEILING};
   const s:State={pos:[...launch],vel:[0,0,0],q:[0,0,0,1],omega:[0,0,0],thrust:0};
-  let before:Pose={pos:[...launch],q:[0,0,0,1]},owed=0;
+  let before:Pose={pos:[...launch],q:[0,0,0,1]},owed=0; // owed: steps, less than one
   let ticks=0,startAt:number|null=null,endAt:number|null=null,armed=false,crashes=0;
   let flown:boolean[]=[],splits:number[]=[],safe:{t:number,pos:Vec,q:Quat}[]=[],lastTouch={t:-1,cls:0};
   core.airframe('air75');
@@ -82,6 +82,7 @@ export function createGame(core:any,course:Course,rates:object){
     if(t-(safe.at(-1)?.t??-1)<KEEP||y<AIR_CLEAR*scale||boxContact(near,x,y,z,x,y,z,discHull(size),PUSH_CLEAR))return;
     safe.push({t,pos:[x,y,z],q:level(s.q)});
   }
+  /* Back along the way it came, to a place it has flown through. */
   function crash(out:Happening[]){
     out.push({type:'crash'});
     const back=safe[0];
@@ -139,9 +140,11 @@ export function createGame(core:any,course:Course,rates:object){
   }
   function step(sticks:Sticks,seconds:number){
     const out:Happening[]=[];
-    if(!armed&&sticks.thr<ARMED_THR)armed=true;
-    const flying=armed?sticks:{roll:0,pitch:0,yaw:0,thr:0};
-    for(owed+=seconds;owed>=STEP;owed-=STEP)tick(flying,out);
+    armed||=sticks.thr<ARMED_THR;
+    if(!armed)return out;
+    // The allowance keeps rounding from dropping a step when frames add up to a whole one.
+    for(owed+=seconds/STEP;owed>=1-1e-6;owed--)tick(sticks,out);
+    owed=Math.max(0,owed);
     return out;
   }
   restart();
@@ -149,7 +152,7 @@ export function createGame(core:any,course:Course,rates:object){
     step,restart,
     /* Where to draw the quad: between the last two steps, by the time not flown yet. */
     get pose():Pose {
-      const t=owed/STEP,mix=(a:number[],b:number[],sign=1)=>a.map((v,i)=>v+(sign*b[i]-v)*t);
+      const t=owed,mix=(a:number[],b:number[],sign=1)=>a.map((v,i)=>v+(sign*b[i]-v)*t);
       const same=before.q.reduce((n,v,i)=>n+v*s.q[i],0)<0?-1:1,q=mix(before.q,s.q,same),l=Math.hypot(...q);
       return {pos:mix(before.pos,s.pos) as Vec,q:q.map(v=>v/l) as Quat};
     },

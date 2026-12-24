@@ -805,11 +805,12 @@ function createGame(core, course, rates) {
   }
   function step(sticks, seconds) {
     const out = [];
-    if (!armed && sticks.thr < ARMED_THR)
-      armed = true;
-    const flying = armed ? sticks : { roll: 0, pitch: 0, yaw: 0, thr: 0 };
-    for (owed += seconds;owed >= STEP; owed -= STEP)
-      tick(flying, out);
+    armed ||= sticks.thr < ARMED_THR;
+    if (!armed)
+      return out;
+    for (owed += seconds / STEP;owed >= 1 - 0.000001; owed--)
+      tick(sticks, out);
+    owed = Math.max(0, owed);
     return out;
   }
   restart();
@@ -817,7 +818,7 @@ function createGame(core, course, rates) {
     step,
     restart,
     get pose() {
-      const t = owed / STEP, mix = (a, b, sign = 1) => a.map((v, i) => v + (sign * b[i] - v) * t);
+      const t = owed, mix = (a, b, sign = 1) => a.map((v, i) => v + (sign * b[i] - v) * t);
       const same = before.q.reduce((n, v, i) => n + v * s.q[i], 0) < 0 ? -1 : 1, q = mix(before.q, s.q, same), l = Math.hypot(...q);
       return { pos: mix(before.pos, s.pos), q: q.map((v) => v / l) };
     },

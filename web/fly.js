@@ -1,5 +1,5 @@
 import {AIR75_RATES,RATE_AXES,createAccelEstimator,createGame,createRotorVoice,loadCore,normalRates,paramsFor,rateBounds,washFrom} from './flight.js';
-import {CHANNELS,createKeys,defaults,findPad,movedAxis,readPad} from './controls.js';
+import {CHANNELS,createKeys,defaults,device,findPad,inputs,movedAxis,readPad} from './controls.js';
 import {createFlyScene} from './fly-scene.js';
 
 const $=id=>document.getElementById(id);
@@ -44,9 +44,10 @@ function hum(state,on,dt){
 }
 
 /* ---------- the run ---------- */
-const GAP=0.5, SLOWEST=0.1; // s: a longer frame than GAP ends the run (a hidden tab); no frame flies more than SLOWEST
+const GAP=0.25;          // s: a longer frame ends a run (a hidden tab, say); every shorter one is flown in full, so the clock is true
+const EDGE=[0.92,0.8];   // how far out the marker goes, with room for its words
 let game,scene,course,core,bestKey,keys=createKeys();
-let flying=false,kind='',last=0,pressed=true,noteUntil=0;
+let flying=false,setting=false,kind='',flownBy='',last=0,pressed=true,noteUntil=0;
 
 /* A best belongs to the course as built, so changing one under the same name starts it again. */
 function courseKey(){
@@ -59,7 +60,7 @@ const inputKind=()=>findPad()?'radio':'keyboard';
 
 function note(text,seconds=2){$('note').textContent=text;noteUntil=performance.now()+1000*seconds;}
 function restart(){
-  game.restart();keys.reset();kind=inputKind();
+  game.restart();keys.reset();kind=inputKind();flownBy=device(findPad());
   scene.mark(game.flown,false);
   $('split').textContent='';$('note').textContent='';$('card').hidden=true;$('hud').hidden=false;
   flying=true;last=performance.now();
@@ -70,6 +71,7 @@ function card(title,text,go,splits=[]){
   $('card').hidden=false;$('go').focus({preventScroll:true});
 }
 function finish(){
+  flying=false;$('marker').hidden=true;
   const was=best(),time=game.time;
   if(!was||time<was.time)store.set(`best:${bestKey}:${kind}`,{time,splits:game.splits});
   [523,659,784,1047].forEach((f,i)=>beep(f,0.2,i*0.12));
@@ -95,35 +97,35 @@ function point(){
   const left=game.started?course.targets.map((g,i)=>({...g,name:i+1})).filter((_,i)=>!game.flown[i]):[{...scene.start,name:'START'}];
   m.hidden=!left.length;if(!left.length)return;
   const g=left.reduce((a,b)=>away(b)<away(a)?b:a);
-  let {x,y,ahead}=scene.where(g);
-  const off=!ahead||Math.abs(x)>0.92||Math.abs(y)>0.88;
-  if(off){const k=1/Math.max(Math.abs(x)/0.92,Math.abs(y)/0.88,1e-6);x*=k;y*=k;}
+  let {x,y,toX,toY}=scene.where(g);
+  const [wide,tall]=EDGE,off=Math.abs(x)>wide||Math.abs(y)>tall;
+  if(off){const k=1/Math.max(Math.abs(toX)/wide,Math.abs(toY)/tall);x=toX*k;y=toY*k;}
   m.classList.toggle('off',off);
   m.style.transform=`translate(${(x+1)/2*innerWidth}px,${(1-y)/2*innerHeight}px)`;
   m.firstElementChild.textContent=`${g.name} · ${away(g).toFixed(away(g)<10?1:0)} m`;
 }
 function frame(now){
   requestAnimationFrame(frame);
-  const gap=(now-last)/1000,dt=Math.min(SLOWEST,Math.max(0,gap)),pad=findPad(),map=pad&&mapOf(pad);last=now;
-  if($('settings').open){showSticks(pad,map);hum(game.state,false,dt);return;}
+  const gap=(now-last)/1000,dt=Math.min(GAP,Math.max(0,gap)),pad=findPad(),map=pad&&mapOf(pad);last=now;
+  if(setting){showSticks(pad,map);hum(game.state,false,dt);return;}
   const down=!!pad?.buttons[map.restart]?.pressed;
   if(down&&!pressed){if(flying||!$('card').hidden)begin();}
   pressed=down;
   if(flying&&gap>GAP&&game.started&&!game.finished){restart();note('That took too long to draw, so the run starts again.',4);}
-  if(flying&&!game.finished&&inputKind()!==kind){restart();note(pad?'Radio found. Fly when ready.':'The radio is gone. The keyboard flies now.',4);}
+  if(flying&&device(pad)!==flownBy){restart();note(pad?`${pad.id} flies now.`:'The radio is gone. The keyboard flies now.',4);}
   if(flying){
     const sticks=pad?readPad(pad,map):keys.read(dt);
     for(const e of game.step(sticks,dt))happened(e);
-    if(!game.armed)note('Lower the throttle to arm',0.2);
+    if(flying&&!game.armed)note('Lower the throttle to arm',0.2);
     if(now>noteUntil)$('note').textContent='';
     $('clock').textContent=secs(game.time);
     $('gates').textContent=`${game.splits.length} / ${game.flown.length}`;
   }
-  hum(game.state,flying&&!game.finished,dt);
+  hum(game.state,flying&&game.armed,dt);
   scene.draw(game.pose,S);
   if(flying)point();
 }
-function begin(){wake();restart();}
+function begin(){if(setting)return;wake();restart();}
 
 /* ---------- settings ---------- */
 let waiting=null; // {name, before}: the channel being set by moving its stick
@@ -134,7 +136,7 @@ function showSticks(pad,map){
   const now=readPad(pad,map);
   for(const [name] of CHANNELS)$('m-'+name).value=name==='thr'?2*now.thr-1:now[name];
   if(waiting){
-    const moved=movedAxis(waiting.before,pad.axes);
+    const moved=movedAxis(waiting.before,inputs(pad));
     if(moved){map[waiting.name]=moved;waiting=null;save();axisRows(pad,map);}
   }
 }
@@ -142,14 +144,18 @@ function axisRows(pad,map){
   $('axes').dataset.pad=pad?.id??'';waiting=null;
   if(!pad){$('axes').replaceChildren();return;}
   const rows=CHANNELS.map(([name,title,way])=>{
-    const tr=document.createElement('tr'),choices=pad.axes.map((_,i)=>`<option value="${i}">Axis ${i+1}</option>`).join('');
+    const tr=document.createElement('tr'),n=pad.axes.length;
+    const choices=inputs(pad).map((_,i)=>`<option value="${i}">${i<n?`Axis ${i+1}`:`Button ${i-n+1}`}</option>`).join('');
     tr.innerHTML=`<th>${title}</th><td><meter id="m-${name}" min="-1" max="1" aria-label="${title} now"></meter></td>
       <td><select aria-label="${title} axis">${choices}</select></td><td><label><input type="checkbox"> Reverse</label></td><td><button type="button">Set</button></td>`;
     const [select,reverse,set]=[tr.querySelector('select'),tr.querySelector('input'),tr.querySelector('button')];
     select.value=map[name].i;reverse.checked=map[name].inv;
     select.onchange=()=>{map[name].i=+select.value;save();};
     reverse.onchange=()=>{map[name].inv=reverse.checked;save();};
-    set.onclick=()=>{waiting={name,before:[...pad.axes]};set.textContent=`Push it ${way}…`;};
+    set.onclick=()=>{
+      const pad=findPad();if(!pad)return; // as the sticks are now, not as they were when this row was made
+      waiting={name,before:inputs(pad)};set.textContent=`Push it ${way}…`;
+    };
     return tr;
   });
   const tr=document.createElement('tr');
@@ -186,13 +192,13 @@ for(const id of ['cam','fov','volume']){
 }
 /* Opening the settings ends the run: there is no pause to think in. */
 function settings(){
-  if($('settings').open)return;
-  flying=false;$('hud').hidden=true;
+  if(setting)return;
+  setting=true;flying=false;$('hud').hidden=true;
   for(const id of ['cam','fov','volume'])$(id).value=S[id];
   rateRows();delete $('axes').dataset.pad;$('settings').showModal();
 }
 $('settings').addEventListener('close',()=>{
-  waiting=null;game=createGame(core,course,S.rates);scene.mark(game.flown,false);ready();
+  waiting=null;game=createGame(core,course,S.rates);scene.mark(game.flown,false);ready();setting=false;
 });
 
 function ready(){
@@ -201,9 +207,10 @@ function ready(){
   $('input').textContent=pad?`Flying with ${pad.id}.`:
     'No radio seen: plug it in and move a stick. Or use the keyboard: W and S for throttle, A and D to turn, arrows to tilt.';
 }
-addEventListener('gamepadconnected',()=>{if(game&&!flying&&!$('settings').open&&!game.finished)ready();});
+addEventListener('gamepadconnected',()=>{if(game&&!flying&&!setting&&!game.finished)ready();});
 addEventListener('keydown',e=>{
-  if(!game||e.repeat||$('settings').open||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.repeat&&e.target.closest?.('.card')){e.preventDefault();return;} // a key held since before the card came up doesn't press its button
+  if(!game||e.repeat||setting||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='KeyR')begin();
   else if(e.code==='Escape'){e.preventDefault();settings();} // or the same key press closes them again
 });

@@ -31,7 +31,7 @@ const PORT='8096',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
     assert.equal(await clock(),0);
 
     // A radio plugged in takes over, and won't arm until its throttle is down.
-    await page.evaluate(()=>{window.radio={id:'Test radio',connected:true,mapping:'',axes:[0,0,0.4,0,0],buttons:[{pressed:false}]};});
+    await page.evaluate(()=>{window.radio={id:'Test radio',index:0,connected:true,mapping:'',axes:[0,0,0.4,0,0],buttons:[{pressed:false,value:0}]};});
     await wait(400);assert.match(await page.textContent('#note'),/Lower the throttle/);
     // Fly it by its own numbers: up, then forward through START and on into the lattice.
     await page.evaluate(()=>{
@@ -43,6 +43,15 @@ const PORT='8096',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
     await set(2,-0.2);await wait(350);await set(1,0.25);await wait(250);await set(1,0);
     for(let i=0;i<40&&await clock()===0;i++)await wait(100);
     await shot('fly-air');
+    // Another controller taking over starts the run again, disarmed, on its trigger throttle.
+    await page.evaluate(()=>{
+      window.first=window.radio;const buttons=Array.from({length:16},()=>({pressed:false,value:0}));buttons[7]={pressed:true,value:0.9};
+      window.radio={id:'Test pad',index:1,connected:true,mapping:'standard',axes:[0,0,0,0],buttons};
+    });
+    await wait(300);assert.equal(await clock(),0);assert.match(await page.textContent('#note'),/Lower the throttle/);
+    await page.evaluate(()=>{window.radio.buttons[7]={pressed:false,value:0};});
+    await page.waitForFunction(()=>!/Lower/.test(document.getElementById('note').textContent));
+    await page.evaluate(()=>{window.radio=window.first;window.radio.axes[2]=-1;});await wait(200);
 
     // Settings: moving a stick sets its axis; rates keep and change type.
     await page.keyboard.press('Escape');await page.waitForSelector('#settings[open]');await wait(200);
@@ -69,7 +78,11 @@ const PORT='8096',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
             return out;}};
       }`}));
     await page.reload();await page.waitForSelector('#card:not([hidden])');await page.click('#go');
-    await page.waitForSelector('#card:not([hidden])');
+    // Enter held as the run ends must not press Fly again.
+    await page.keyboard.down('Enter');await page.waitForSelector('#card:not([hidden])');
+    for(let i=0;i<5;i++)await page.keyboard.down('Enter');
+    await wait(100);await page.keyboard.up('Enter');
+    assert.ok(await page.isVisible('#card'));
     assert.equal(await page.textContent('#title'),'3.00 s');assert.match(await page.textContent('#text'),/All 10 gates with 1 crash\. Your first time/);
     await shot('fly-finish');
     await page.click('#go');await wait(800);

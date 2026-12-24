@@ -7,7 +7,7 @@ index 588fa93..32d5821 100644
    .r_cell_slow = 0.012,
  },
 +/* ---------------------------------------------------------------------
-+ * SIM_AIRFRAME_AIR75: a BetaFPV Air75 II class 1S whoop, added for one
++ * SIM_AIRFRAME_AIR75: a BetaFPV Air75 II class 1S whoop, added 2026-11-28 for one
 + * personal-use trainer (FPVTrainer), not upstream. Owner's numbers: 75 mm
 + * diagonal motor to motor, 22,000 kV motors, Gemfan 1614 (40 mm, 1.4 inch
 + * pitch), 20 g dry and a 14 g cell, 34 g all up. LIFE SIZE: len_scale 1,

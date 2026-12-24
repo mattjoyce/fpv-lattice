@@ -38,6 +38,15 @@ test('gates count in any order and from either side, once each, after START',()=
   const after=game.time;fly(game,1);expect(game.time).toBe(after);
 });
 
+test('a second of frames is a second on the clock, whatever the frame rate',()=>{
+  for(const rate of [30,60,75,120,144,240,1000]){
+    let steps=0;const core=carried([]),step=core.step;
+    const game=createGame({...core,step(...a){steps++;return step(...a);}},open,AIR75_RATES);
+    for(let i=0;i<10*rate;i++)game.step(REST,1/rate);
+    expect(steps).toBe(5000);
+  }
+});
+
 test('passing beside an opening counts nothing',()=>{
   const game=createGame(carried([[0,3,5],[0,3,-5],[1.2,3,-15],[1.2,3,-22]]),open,AIR75_RATES);
   expect(fly(game,5).map(e=>e.type)).toEqual(['start']);
@@ -59,7 +68,7 @@ test('a crash goes back about a second, keeps the clock and the gates, and START
 
 test('the motors wait for the throttle to come down',async()=>{
   const game=createGame(await loadCore(wasm),course,AIR75_RATES),up={...REST,thr:0.8};
-  fly(game,1,up);expect(game.state.pos[1]).toBeLessThan(0.1);
+  fly(game,1,up);expect([game.armed,game.state.thrust]).toEqual([false,0]);
   fly(game,0.1);fly(game,1,up);expect(game.state.pos[1]).toBeGreaterThan(1);
 });
 

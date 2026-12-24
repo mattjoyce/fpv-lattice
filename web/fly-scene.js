@@ -3,7 +3,7 @@ import {AMBER,START_BLUE,gate,label,solids,startGate} from './parts.js';
 import {faceCorners,startRing} from './shape.js';
 
 /* The pilot's view of a course. draw(pose, {cam, fov}) draws it from the quad; mark(flown, started) fades what has been flown;
-   where(point) says where a point is on the screen: x and y from -1 to 1, and ahead, false when it is behind. */
+   where(point) says where a point is on the screen, x and y from -1 to 1 while in view, and which way it is, toX and toY. */
 const SKY='#9dbccb', GROUND='#66745f', BEAM='#4d626f', WALL='#a77067', DONE=0.2;
 
 /* Speckled ground with a line every cell, so height and speed can be seen. */
@@ -60,9 +60,13 @@ export function createFlyScene(host,course){
       gates.forEach((g,i)=>g.traverse(o=>{if(o.material)o.material.opacity=o.userData.opacity*(flown[i]?DONE:1);}));
     },
     where({x,y,z}){
-      const p=new THREE.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse),ahead=p.z<0;
+      const p=new THREE.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+      // Which way to turn for it, in the shape of the screen; straight behind counts as down.
+      let toX=p.x/size(),toY=p.y;const long=Math.hypot(toX,toY);
+      if(long>1e-3){toX/=long;toY/=long;}else{toX=0;toY=-1;}
+      if(p.z>-0.01)return {x:Infinity,y:Infinity,toX,toY};
       p.applyMatrix4(camera.projectionMatrix);
-      return ahead?{x:p.x,y:p.y,ahead}:{x:-p.x,y:-p.y,ahead};
+      return {x:p.x,y:p.y,toX,toY};
     },
   };
 }
