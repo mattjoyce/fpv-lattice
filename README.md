@@ -2,7 +2,7 @@
 
 A daily FPV drone course to fly in your browser. Everyone flies the same lattice each day, and the fastest runs go on the table.
 
-**Status: courses can be made, viewed and flown. There is no public site or score table yet.** See [PLAN.md](PLAN.md).
+**Status: courses can be made, viewed and flown. There is no public site or score table yet.** See [PLAN.md](PLAN.md), and [NOTES.md](NOTES.md) for working on it.
 
 ## The idea
 
