@@ -1,17 +1,14 @@
 import {AIR75_RATES,RATE_AXES,createAccelEstimator,createGame,createRotorVoice,loadCore,normalRates,paramsFor,rateBounds,washFrom} from './flight.js';
 import {CHANNELS,createKeys,defaults,device,findPad,inputs,movedAxis,readPad} from './controls.js';
 import {createFlyScene} from './fly-scene.js';
+import {bestOf,courseAt,courseFile,keepBest,levelName,pageFor,secs,store} from './day.js';
+import {PENALTY} from './rules.js';
 
 const $=id=>document.getElementById(id);
 const say=text=>{$('message').textContent=text;};
-const secs=t=>t<60?t.toFixed(2):`${Math.floor(t/60)}:${(t%60).toFixed(2).padStart(5,'0')}`;
 const delta=d=>(d<0?'−':'+')+Math.abs(d).toFixed(2);
 
-/* ---------- kept in this browser: settings, and the best run of each course ---------- */
-const store={
-  get(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},
-  set(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{/* private browsing: it lasts until the page closes */}},
-};
+/* ---------- kept in this browser: settings, and the best run of each course (day.js) ---------- */
 const saved=store.get('fpv-lattice')??{};
 const within=(v,lo,hi,otherwise)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):otherwise;
 const S={cam:within(saved.cam,0,60,20),fov:within(saved.fov,70,150,110),volume:within(saved.volume,0,1,0.5),
@@ -46,23 +43,17 @@ function hum(state,on,dt){
 /* ---------- the run ---------- */
 const GAP=0.25;          // s: a longer frame ends a run (a hidden tab, say); every shorter one is flown in full, so the clock is true
 const EDGE=[0.92,0.8];   // how far out the marker goes, with room for its words
-let game,scene,course,core,bestKey,keys=createKeys();
+let game,scene,course,core,keys=createKeys();
 let flying=false,setting=false,kind='',flownBy='',last=0,pressed=true,noteUntil=0;
 
-/* A best belongs to the course as built, so changing one under the same name starts it again. */
-function courseKey(){
-  const raw=new TextEncoder().encode(JSON.stringify([course.beams,course.panels,course.targets,course.start]));
-  let h=2166136261;for(const b of raw)h=Math.imul(h^b,16777619)>>>0;
-  return h.toString(36);
-}
-const best=()=>store.get(`best:${bestKey}:${kind}`);
+const best=()=>bestOf(course,kind);
 const inputKind=()=>findPad()?'radio':'keyboard';
 
 function note(text,seconds=2){$('note').textContent=text;noteUntil=performance.now()+1000*seconds;}
 function restart(){
   game.restart();keys.reset();kind=inputKind();flownBy=device(findPad());
   scene.mark(game.flown,false);
-  $('split').textContent='';$('note').textContent='';$('card').hidden=true;$('hud').hidden=false;
+  $('split').textContent='';$('note').textContent='';$('go').blur();$('card').hidden=true;$('hud').hidden=false; // a hidden button keeps the focus for a moment, and Enter would press it
   flying=true;last=performance.now();
 }
 function card(title,text,go,splits=[]){
@@ -73,9 +64,9 @@ function card(title,text,go,splits=[]){
 function finish(){
   flying=false;$('marker').hidden=true;
   const was=best(),time=game.time;
-  if(!was||time<was.time)store.set(`best:${bestKey}:${kind}`,{time,splits:game.splits});
+  if(!was||time<was.time)keepBest(course,kind,{time,splits:game.splits});
   [523,659,784,1047].forEach((f,i)=>beep(f,0.2,i*0.12));
-  const crashes=game.crashes?` with ${game.crashes} crash${game.crashes>1?'es':''}`:'';
+  const crashes=game.crashes?` with ${game.crashes} crash${game.crashes>1?'es':''} (+${PENALTY*game.crashes} s)`:'';
   const against=!was?'Your first time on this course.':time<was.time?`Your best yet, by ${(was.time-time).toFixed(2)} s.`:`Your best is ${secs(was.time)}.`;
   card(secs(time)+' s',`All ${game.flown.length} gates${crashes}. ${against}`,'Fly again',game.splits);
 }
@@ -88,7 +79,7 @@ function happened(e){
     el.className=then===undefined?'':e.time<then?'faster':'slower';
   }
   else if(e.type==='finish')finish();
-  else if(e.type==='crash'){beep(140,0.3);note(game.started&&!game.finished?'Crash. Back a second.':'Crash. Back to the launch.');}
+  else if(e.type==='crash'){beep(140,0.3);note(game.started&&!game.finished?`Crash. +${PENALTY} s`:'Crash. Back to the launch.');}
   else beep(e.type==='knock'?220:300,0.05);
 }
 /* A ring on the nearest gate still to fly, or START; at the screen's edge, filled, when it is out of view. */
@@ -202,8 +193,8 @@ $('settings').addEventListener('close',()=>{
 });
 
 function ready(){
-  const pad=findPad(),b=store.get(`best:${bestKey}:${inputKind()}`);
-  card(course.name,`Fly through START, then all ${course.targets.length} gates in any order, from either side.${b?` Your best is ${secs(b.time)}.`:''}`,'Fly');
+  const pad=findPad(),b=bestOf(course,inputKind());
+  card(course.name+(course.id?`, ${levelName(course.id)}`:''),`Fly through START, then all ${course.targets.length} gates in any order, from either side. A crash costs ${PENALTY} seconds.${b?` Your best is ${secs(b.time)}.`:''}`,'Fly');
   $('input').textContent=pad?`Flying with ${pad.id}.`:
     'No radio seen: plug it in and move a stick. Or use the keyboard: W and S for throttle, A and D to turn, arrows to tilt.';
 }
@@ -219,15 +210,13 @@ $('setup').onclick=settings;
 
 /* ---------- loading ---------- */
 async function load(){
-  const name=new URLSearchParams(location.search).get('course')??'sample';
-  const none='There is no course with that name.';
-  if(!/^[a-z0-9-]+$/.test(name))return say(none);
-  const [answer,wasm]=await Promise.all([fetch(`courses/${name}.json`),fetch('sim.wasm')]);
-  if(!answer.ok)return say(none);
+  const asked=new URLSearchParams(location.search),name=asked.get('course')??'sample',level=asked.get('level');
+  const [file,wasm]=await Promise.all([courseFile(name),fetch('sim.wasm')]);
+  course=file&&courseAt(file,level);
+  if(!course)return say('There is no course with that name.');
   if(!wasm.ok)throw new Error('sim.wasm: '+wasm.status);
-  course=await answer.json();core=await loadCore(await wasm.arrayBuffer());
-  bestKey=courseKey();
-  document.title=`Fly ${course.name}`;$('look').href=`./?course=${name}`;
+  core=await loadCore(await wasm.arrayBuffer());
+  document.title=`Fly ${course.name}`;$('look').href=pageFor('./',name,level);
   game=createGame(core,course,S.rates);scene=createFlyScene($('view'),course);
   ready();say('');
   last=performance.now();requestAnimationFrame(frame);

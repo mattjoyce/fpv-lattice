@@ -83,7 +83,7 @@ const PORT='8096',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
     for(let i=0;i<5;i++)await page.keyboard.down('Enter');
     await wait(100);await page.keyboard.up('Enter');
     assert.ok(await page.isVisible('#card'));
-    assert.equal(await page.textContent('#title'),'3.00 s');assert.match(await page.textContent('#text'),/All 10 gates with 1 crash\. Your first time/);
+    assert.equal(await page.textContent('#title'),'3.00 s');assert.match(await page.textContent('#text'),/All 10 gates with 1 crash \(\+2 s\)\. Your first time/);
     await shot('fly-finish');
     await page.click('#go');await wait(800);
     assert.match(await page.textContent('#split'),/^−/);

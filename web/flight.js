@@ -391,6 +391,9 @@ function createBfCore(e) {
   return api;
 }
 
+// web/rules.js
+var PENALTY = 2;
+
 // web/shape.js
 function startRing({ start, cell, cube }) {
   const s = Math.min(1, Math.min(...cell ?? [cube]) / 4), r = 2.5 * s;
@@ -740,8 +743,10 @@ function createGame(core, course, rates) {
       put(back.pos, back.q);
       safe = [{ ...back, t: ticks * STEP }];
     }
-    if (startAt !== null && endAt === null)
+    if (startAt !== null && endAt === null) {
       crashes++;
+      startAt -= PENALTY / STEP;
+    }
   }
   function bounce(hit, near, from, out) {
     const [nx, ny, nz, px, py, pz] = hit.push, v = s.vel, into = -(v[0] * nx + v[1] * ny + v[2] * nz);

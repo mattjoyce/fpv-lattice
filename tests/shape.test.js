@@ -1,4 +1,5 @@
 import {expect,test} from 'bun:test';
+import {facePlace} from '../web/layout.js';
 import {cameraDistance,coursePoints,faceCorners,startRing} from '../web/shape.js';
 import {START,designOf,withFace,withSettings} from '../builder/design.js';
 
@@ -44,4 +45,12 @@ test('hand-placed faces outlast changes of size but not of seed',()=>{
   expect(withSettings(d,{...settings,cell:[6,6,6],gate:3,struts:70}).gate_faces).toEqual(gate_faces);
   for(const k of ['width','length','height','gates','walls','seed'])expect(withSettings(d,{...settings,[k]:settings[k]+1}).gate_faces).toBeUndefined();
   expect(withSettings(d,{...settings,full_face:true}).gate_faces).toBeUndefined();
+});
+
+test('a face name gives the place the lattice put it',async()=>{
+  const c=await Bun.file('web/courses/sample.json').json(),[x0,,z0]=c.bounds,[w,l,h]=c.cell;
+  for(const g of c.targets){
+    const f=facePlace(g.face);
+    expect([f.axis,x0+f.x*w,c.lift+f.y*h,z0+f.z*l]).toEqual([g.axis,g.x,g.y,g.z]);
+  }
 });

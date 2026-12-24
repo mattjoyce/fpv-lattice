@@ -1,5 +1,6 @@
 import {expect,test} from 'bun:test';
 import {createGame,loadCore,AIR75_RATES} from '../flight/index.ts';
+import {PENALTY} from '../web/rules.js';
 
 const course=await Bun.file('web/courses/sample.json').json(),wasm=await Bun.file('web/sim.wasm').arrayBuffer();
 const REST={roll:0,pitch:0,yaw:0,thr:0};
@@ -52,11 +53,13 @@ test('passing beside an opening counts nothing',()=>{
   expect(fly(game,5).map(e=>e.type)).toEqual(['start']);
 });
 
-test('a crash goes back about a second, keeps the clock and the gates, and START again clears them',()=>{
+test('a crash goes back about a second, costs two, keeps the gates, and START again clears them',()=>{
   const wall={...open,panels:[[0,-28,5,0.1,1,0,0,10]]};
   const route=[[0,3,5],[0,3,-40]],game=createGame(carried(route),wall,AIR75_RATES);
   const got=[];
-  while(!got.some(e=>e.type==='crash'))got.push(...game.step(REST,1/60));
+  let before=0;
+  while(!got.some(e=>e.type==='crash')){before=game.time;got.push(...game.step(REST,1/60));}
+  expect(PENALTY).toBe(2);expect(game.time-before).toBeCloseTo(2+1/60,2);
   expect(got.map(e=>e.type)).toEqual(['start','gate','crash']);
   const [x,y,z]=game.state.pos;
   expect([x,y]).toEqual([0,3].map(v=>expect.closeTo(v,6)));

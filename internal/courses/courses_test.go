@@ -2,7 +2,9 @@ package courses
 
 import (
 	"errors"
+	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,5 +91,56 @@ func TestDates(t *testing.T) {
 	want := []Entry{{Slug: "c", Name: "c", Gates: 5, Date: "2027-01-10", Locked: true}, {Slug: "a", Name: "a", Gates: 5}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("List gave %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestDaysOpenOnTheirDate(t *testing.T) {
+	t.Parallel()
+	s := open(t)
+	for _, name := range []string{"a", "b", "c"} {
+		if _, err := s.Save(course(t, name), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(t, "a today", s.SetDate("a", "2027-01-10", true), nil)
+	check(t, "b tomorrow", s.SetDate("b", "2027-01-11", false), nil)
+	listed := func(want ...string) {
+		t.Helper()
+		days, err := s.Days()
+		var got []string
+		for _, d := range days {
+			got = append(got, d.Date+d.Name)
+		}
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("Days gave %v, %v; want %v", got, err, want)
+		}
+	}
+	listed("2027-01-10a")
+	f, err := s.Day("2027-01-10")
+	if err != nil || f.Name != "a" || len(f.Levels) != 9 {
+		t.Errorf("today's course came back as %+v, %v", f, err)
+	}
+	for _, date := range []string{"2027-01-11", "2027-01-09", "b", ""} {
+		_, err := s.Day(date)
+		check(t, "the day "+date, err, ErrNotFound)
+	}
+	s.now = func() time.Time { return time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC) }
+	listed("2027-01-11b", "2027-01-10a")
+}
+
+func TestOldFileGetsItsLevels(t *testing.T) {
+	t.Parallel()
+	s, f := open(t), course(t, "old")
+	f.Format = Format
+	if err := s.write(s.path("old"), f); err != nil { // as saved before there were levels
+		t.Fatal(err)
+	}
+	if got, err := s.Load("old"); err != nil || len(got.Levels) != 9 {
+		t.Fatalf("loading gave %v", err)
+	}
+	check(t, "dating it", s.SetDate("old", "2027-01-12", false), nil)
+	raw, err := os.ReadFile(s.path("old"))
+	if err != nil || !strings.Contains(string(raw), `"id":"1m-50"`) {
+		t.Errorf("the dated file has no levels, %v", err)
 	}
 }

@@ -2,13 +2,14 @@
 
 A daily FPV drone course to fly in your browser. Everyone flies the same lattice each day, and the fastest runs go on the table.
 
-**Status: courses can be made, viewed and flown. There is no public site or score table yet.** See [PLAN.md](PLAN.md), and [NOTES.md](NOTES.md) for working on it.
+**Status: the site runs with a course a day, nine levels and past days, but it is not hosted yet and has no score table.** See [PLAN.md](PLAN.md), and [NOTES.md](NOTES.md) for working on it.
 
 ## The idea
 
 - One new course a day: a scaffold of beams with numbered gates.
+- Nine levels of it, all with the same gates in the same places: cells of 6, 3 or 1 m, and gates that open 100, 75 or 50% of a face.
 - Everyone flies the same drone. Retry as often as you like; your best run counts.
-- The clock runs from START until every gate is flown, in any order. A crash puts you back about a second, and the clock keeps running.
+- The clock runs from START until every gate is flown, in any order. A crash puts you back about a second and adds 2 seconds to the clock.
 - Turn and zoom the course in a 3D viewer before you fly.
 
 ## Make a course
@@ -20,6 +21,8 @@ go run ./cmd/builder
 Then open http://localhost:8090/builder/. Roll seeds until a course looks good, then use **Place gates** and **Place walls** to adjust
 it by hand. Save it and give it a date. Once a course's day has come (in UTC, for now) it can't be changed.
 
+Saving makes all nine levels, whatever cell and gate size you drew it at.
+
 Courses are saved in `data/courses`, which git ignores, so next week's courses stay secret. Back that folder up yourself.
 Run one builder at a time on that folder. It answers only on your own machine; the public site never includes it.
 
@@ -30,12 +33,21 @@ W and S for throttle, A and D to turn, arrows to tilt. R starts again; Esc opens
 
 `flight/` holds the drone, the beams' collisions, the clock and the motor sound. After a change there, run `tools/build-flight.sh`.
 
+## Run the site
+
+```
+go run ./cmd/site
+```
+
+It shows today's course at http://localhost:8080 and past ones under **Past days**. It serves nothing of a course whose day has not
+come, so `data/courses` can hold next month's.
+
 ## Check a change
 
 ```
 go test ./... && bun test tests
-go build -o bin/builder ./cmd/builder && NODE_PATH=<folder with playwright> node tests/browser.cjs
-NODE_PATH=<folder with playwright> node tests/fly.cjs
+go build -o bin/ ./cmd/... && export NODE_PATH=<folder with playwright>
+node tests/browser.cjs && node tests/fly.cjs && node tests/site.cjs
 ```
 
 `web/vendor/three.js` is a cut-down [Three.js](https://threejs.org) (MIT), made by `tools/vendor-three.sh`.

@@ -1,6 +1,7 @@
 // Package courses keeps course files and the dates they are flown on, in one folder.
 //
-// A course is saved whole, beams and all, so a later generator cannot change a past day. Once its day has come it is locked.
+// A course is saved whole, beams and all, with the nine levels a day offers, so a later generator cannot change a past day. Once its
+// day has come it is locked.
 package courses
 
 import (
@@ -46,6 +47,16 @@ type File struct {
 	Name   string `json:"name"`
 	Edited bool   `json:"edited,omitempty"` // its faces were adjusted by hand, so its seed alone won't rebuild it
 	*lattice.Course
+	Levels []lattice.Level `json:"levels,omitempty"`
+}
+
+// Day is a course whose day has come, with enough of its layout for a small picture.
+type Day struct {
+	Date  string   `json:"date"`
+	Name  string   `json:"name"`
+	Size  [3]int   `json:"size"` // cells along x, y and z
+	Gates []string `json:"gates"`
+	Walls []string `json:"walls,omitempty"`
 }
 
 // Entry is a line in the list of courses. Date is empty until it has one.
@@ -59,9 +70,10 @@ type Entry struct {
 
 // Store is a folder of course files with their schedule. Its methods can be called from several goroutines.
 type Store struct {
-	mu  sync.Mutex
-	dir string
-	now func() time.Time
+	mu   sync.Mutex
+	dir  string
+	now  func() time.Time
+	days map[string]Day // days that have come; those can't change
 }
 
 // Open uses dir, making it if needed.
@@ -69,7 +81,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, folderMode); err != nil {
 		return nil, err
 	}
-	return &Store{dir: dir, now: time.Now}, nil
+	return &Store{dir: dir, now: time.Now, days: map[string]Day{}}, nil
 }
 
 var (
@@ -91,7 +103,7 @@ func (s *Store) Today() string { return s.now().UTC().Format(day) }
 
 func (s *Store) path(slug string) string { return filepath.Join(s.dir, slug+".json") }
 
-// Load reads one course.
+// Load reads one course. One saved before there were levels gets them here, if its layout allows them.
 func (s *Store) Load(slug string) (*File, error) {
 	if !goodSlug.MatchString(slug) || slug == "schedule" {
 		return nil, ErrNotFound
@@ -110,6 +122,9 @@ func (s *Store) Load(slug string) (*File, error) {
 	if f.Course == nil || f.Format != Format {
 		return nil, fmt.Errorf("%s: not a course file of format %d", slug, Format)
 	}
+	if f.Levels == nil {
+		f.Levels, _ = lattice.Levels(f.Course)
+	}
 	return f, nil
 }
 
@@ -119,6 +134,10 @@ func (s *Store) Save(f File, replace bool) (string, error) {
 	slug := Slug(f.Name)
 	if slug == "" {
 		return "", ErrName
+	}
+	var err error
+	if f.Levels, err = lattice.Levels(f.Course); err != nil {
+		return "", err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -153,7 +172,8 @@ func (s *Store) Delete(slug string) error {
 func (s *Store) SetDate(slug, date string, today bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, err := s.Load(slug); err != nil {
+	f, err := s.Load(slug)
+	if err != nil {
 		return err
 	}
 	if err := s.unlocked(slug); err != nil {
@@ -166,8 +186,66 @@ func (s *Store) SetDate(slug, date string, today bool) error {
 		if date == s.Today() && !today {
 			return ErrToday
 		}
+		if have, err := s.dates(); err != nil {
+			return err
+		} else if other, ok := have[date]; ok && other != slug {
+			return ErrTaken
+		}
+		// Its levels must be in the file before its day comes, not built anew each time it is read.
+		if f.Levels, err = lattice.Levels(f.Course); err != nil {
+			return err
+		}
+		if err := s.write(s.path(slug), f); err != nil {
+			return err
+		}
 	}
 	return s.move(slug, date)
+}
+
+// Day gives the course flown on date, or ErrNotFound when there is none or its day has not come.
+func (s *Store) Day(date string) (*File, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dates, err := s.dates()
+	if err != nil {
+		return nil, err
+	}
+	slug, ok := dates[date]
+	if !ok || date > s.Today() {
+		return nil, ErrNotFound
+	}
+	return s.Load(slug)
+}
+
+// Days lists the days that have come and have a course, newest first.
+func (s *Store) Days() ([]Day, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dates, err := s.dates()
+	if err != nil {
+		return nil, err
+	}
+	out := []Day{}
+	for date, slug := range dates {
+		if date > s.Today() {
+			continue
+		}
+		d, ok := s.days[date]
+		if !ok {
+			f, err := s.Load(slug)
+			if err != nil {
+				return nil, err
+			}
+			d = Day{Date: date, Name: f.Name, Size: f.Dimensions(), Walls: f.WallFaces}
+			for _, g := range f.Targets {
+				d.Gates = append(d.Gates, g.Face)
+			}
+			s.days[date] = d
+		}
+		out = append(out, d)
+	}
+	slices.SortFunc(out, func(a, b Day) int { return strings.Compare(b.Date, a.Date) })
+	return out, nil
 }
 
 // List gives every course, those with dates first, in date order.
@@ -244,9 +322,6 @@ func (s *Store) move(slug, date string) error {
 	dates, err := s.dates()
 	if err != nil {
 		return err
-	}
-	if have, ok := dates[date]; ok && have != slug {
-		return ErrTaken
 	}
 	old := dateOf(dates, slug)
 	if old == date {

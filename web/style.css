@@ -13,7 +13,8 @@ a{color:#8cc4ff}
 .view canvas{display:block;position:absolute;inset:0;touch-action:none}
 .view .message{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--dim)}
 .view .message:empty{display:none}
-.site{display:grid;grid-template-rows:auto 1fr;height:100dvh}
-.site header{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:var(--card)}
-.site header p{margin:0;color:var(--dim);flex:1}
+.top{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:var(--card)}
+.top p{margin:0;color:var(--dim)}
+.top nav{margin-left:auto;display:flex;gap:14px}
 .go{background:var(--gate);color:#101a20;font-weight:600;border-radius:6px;padding:6px 12px;text-decoration:none}
+[hidden]{display:none!important}
