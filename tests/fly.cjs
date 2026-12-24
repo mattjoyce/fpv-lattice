@@ -59,7 +59,7 @@ const PORT='8096',SITE=`http://localhost:${PORT}`,shots=process.argv[2];
     const real=fs.readFileSync(path.join(__dirname,'../web/flight.js'),'utf8');assert.match(real,/\n  createGame,/);
     await page.route('**/flight.js',r=>r.fulfill({contentType:'text/javascript',body:real.replace(/\n  createGame,/,'\n  quick as createGame,')+`
       function quick(core,course,rates){
-        const g=createGame(core,course,rates),n=course.targets.length;let t=0,pace=0.6,flown,splits,done;
+        const g=createGame(core,course,rates),n=course.targets.length;let t=0,pace=1.2,flown,splits,done;
         const restart=()=>{t=0;pace/=2;flown=Array(n).fill(false);splits=[];done=false;};restart();
         return {restart,get pose(){return g.pose;},get state(){return g.state;},crashes:1,armed:true,get flown(){return flown;},get splits(){return splits;},
           get time(){return done?splits.at(-1):t;},get started(){return t>0;},get finished(){return done;},
