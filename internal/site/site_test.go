@@ -10,6 +10,7 @@ import (
 
 	"github.com/mattjoyce/fpv-lattice/internal/courses"
 	"github.com/mattjoyce/fpv-lattice/internal/lattice"
+	"github.com/mattjoyce/fpv-lattice/internal/scores"
 )
 
 func TestOnlyDaysThatHaveCome(t *testing.T) {
@@ -33,7 +34,11 @@ func TestOnlyDaysThatHaveCome(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := New(store, fstest.MapFS{"index.html": {Data: []byte("page")}, "courses/sample.json": {Data: []byte(`{"name":"Sample"}`)}})
+	tables, err := scores.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(store, tables, fstest.MapFS{"index.html": {Data: []byte("page")}, "courses/sample.json": {Data: []byte(`{"name":"Sample"}`)}})
 	get := func(url string, want int) string {
 		t.Helper()
 		w := httptest.NewRecorder()
@@ -55,6 +60,28 @@ func TestOnlyDaysThatHaveCome(t *testing.T) {
 	for _, name := range []string{later, "secret", "undated", "now", "schedule", "..%2fsecret"} {
 		get("/courses/"+name+".json", http.StatusNotFound)
 	}
+	get("/api/scores/"+today, http.StatusOK)
+	for _, name := range []string{later, "secret", "schedule"} {
+		get("/api/scores/"+name, http.StatusNotFound)
+	}
+	post := func(url, kind, origin, body string, want int) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPost, "http://site.example"+url, strings.NewReader(body))
+		r.Header.Set("Content-Type", kind)
+		r.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Errorf("posting %.40s to %s gave %d, want %d", body, url, w.Code, want)
+		}
+	}
+	const here, kind = "http://site.example", "application/json"
+	post("/api/scores/"+later+"/3m-75", kind, here, "{}", http.StatusNotFound)
+	post("/api/scores/"+today+"/2m-75", kind, here, "{}", http.StatusNotFound)
+	post("/api/scores/"+today+"/3m-75", kind, here, "{}", http.StatusBadRequest)
+	post("/api/scores/"+today+"/3m-75", kind, here, `{"name":"`+strings.Repeat("x", maxBody)+`"}`, http.StatusBadRequest)
+	post("/api/scores/"+today+"/3m-75", "text/plain", here, "{}", http.StatusBadRequest)
+	post("/api/scores/"+today+"/3m-75", kind, "https://evil.example", "{}", http.StatusForbidden)
 	get("/builder/", http.StatusNotFound)
 	get("/api/courses", http.StatusNotFound)
 }

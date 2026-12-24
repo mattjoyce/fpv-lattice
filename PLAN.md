@@ -32,20 +32,21 @@ A private tool for making courses, with the viewer as its live preview.
 - The front page shows today's course and its levels. A calendar leads to every past day.
 - A crash costs 2 seconds.
 
-## 5. Scores
+## 5. Scores (done)
 
 - Each level of each day has a table of its top 100 runs: rank, name, time. No accounts; you type a name, as on an arcade machine.
 - Every run counts, so a name can be there many times.
 - One table for radio and keyboard, with an icon for which.
-- Past days still take scores. A run flown on the day itself is marked.
-- Each score uploads its flight path. The server checks that it passes the gates at speeds the drone can reach. This stops casual
-  fakes, not determined ones.
-- The leader's line is drawn in the course to chase.
-- A name filter, and a way to delete entries.
+- Past days still take scores. A run flown on the day itself has a star.
+- Each run comes with its flight path. The server checks that it passes the gates, clear of the beams, at speeds the drone can reach.
+  This stops casual fakes, not determined ones.
+- Names go past a list of blocked words. The owner takes a run off by deleting its line.
+
+Left for later: draw the leader's line in the course to chase. Paths are checked but not kept yet.
 
 ## 6. Go public
 
-- Hosting and a domain. Try it with a few pilots for two weeks before sharing it widely.
+- Hosting and a domain, with a limit on how often one address can send runs. Try it with a few pilots for two weeks before sharing it widely.
 
 ## Course files
 

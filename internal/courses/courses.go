@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mattjoyce/fpv-lattice/internal/files"
 	"github.com/mattjoyce/fpv-lattice/internal/lattice"
 )
 
@@ -73,7 +74,7 @@ type Store struct {
 	mu   sync.Mutex
 	dir  string
 	now  func() time.Time
-	days map[string]Day // days that have come; those can't change
+	days map[string]Day // days that have come, by date and slug; those can't change
 }
 
 // Open uses dir, making it if needed.
@@ -206,12 +207,13 @@ func (s *Store) SetDate(slug, date string, today bool) error {
 func (s *Store) Day(date string) (*File, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	today := s.Today() // before the dates: a course moved off a day as it comes must not be taken for that day's
 	dates, err := s.dates()
 	if err != nil {
 		return nil, err
 	}
 	slug, ok := dates[date]
-	if !ok || date > s.Today() {
+	if !ok || date > today {
 		return nil, ErrNotFound
 	}
 	return s.Load(slug)
@@ -221,16 +223,17 @@ func (s *Store) Day(date string) (*File, error) {
 func (s *Store) Days() ([]Day, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	today := s.Today() // before the dates, as in Day
 	dates, err := s.dates()
 	if err != nil {
 		return nil, err
 	}
 	out := []Day{}
 	for date, slug := range dates {
-		if date > s.Today() {
+		if date > today {
 			continue
 		}
-		d, ok := s.days[date]
+		d, ok := s.days[date+slug]
 		if !ok {
 			f, err := s.Load(slug)
 			if err != nil {
@@ -240,7 +243,7 @@ func (s *Store) Days() ([]Day, error) {
 			for _, g := range f.Targets {
 				d.Gates = append(d.Gates, g.Face)
 			}
-			s.days[date] = d
+			s.days[date+slug] = d
 		}
 		out = append(out, d)
 	}
@@ -334,22 +337,10 @@ func (s *Store) move(slug, date string) error {
 	return s.write(filepath.Join(s.dir, scheduleFile), dates)
 }
 
-// write replaces path in one step, so a crash can't leave half a file.
 func (s *Store) write(path string, v any) error {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(s.dir, ".new-*")
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(append(raw, '\n'))
-	if err = errors.Join(err, tmp.Sync(), tmp.Close()); err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
-		return errors.Join(err, os.Remove(tmp.Name()))
-	}
-	return nil
+	return files.Replace(path, append(raw, '\n'))
 }

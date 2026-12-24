@@ -1,21 +1,12 @@
 import {expect,test} from 'bun:test';
 import {createGame,loadCore,AIR75_RATES} from '../flight/index.ts';
 import {PENALTY} from '../web/rules.js';
+import {makeRun} from './make-run.js';
+import {carried} from './pilot.js';
 
 const course=await Bun.file('web/courses/sample.json').json(),wasm=await Bun.file('web/sim.wasm').arrayBuffer();
 const REST={roll:0,pitch:0,yaw:0,thr:0};
 
-/* A core that carries the quad from point to point, 0.05 m a step, to test the game's rules without the skill of flying. */
-function carried(route){
-  return {hull:{width:0.1,height:0.05},airframe(){},knock(){},
-    step(s,_sticks,_p,_ground,dt,blocked){
-      const to=route[0];if(!to)return null;
-      const d=to.map((v,i)=>v-s.pos[i]),l=Math.hypot(...d),k=Math.min(1,0.05/l);
-      s.vel=d.map(v=>v*k/dt);s.pos=s.pos.map((v,i)=>v+d[i]*k);
-      if(k===1)route.shift();
-      return blocked?.(...s.pos)?'crash':null;
-    }};
-}
 /* One gate face in open air, so nothing is in the way. */
 const open={beams:[],bounds:[-5,0,-30,5,10,-20],cell:[5,5,5],start:{x:0,z:0,h:0},targets:[
   {axis:'z',x:0,y:3,z:-20,size:2},{axis:'x',x:4,y:3,z:-25,size:2},{axis:'y',x:0,y:8,z:-25,size:2}]};
@@ -107,4 +98,17 @@ test('the real quad climbs, goes through START and flies through the lattice',as
 test('web/flight.js is built from flight/ as it is now',async()=>{
   const built=await Bun.build({entrypoints:['flight/index.ts'],format:'esm',target:'browser'});
   expect((await built.outputs[0].text()).trim()===(await Bun.file('web/flight.js').text()).trim()).toBe(true); // if not: tools/build-flight.sh
+});
+
+test('drifting over START ever so slowly still leaves a path across it',()=>{
+  const drift={hull:{width:0.1,height:0.05},airframe(){},knock(){},step(s){s.pos=[0,3.1,s.pos[2]>1e-5?Math.max(1e-5,s.pos[2]-0.02):s.pos[2]-2e-6];return null;}};
+  const near={...open,targets:[{axis:'z',x:0,y:3,z:-1e-4,size:2}]},game=createGame(drift,near,AIR75_RATES); // 1 mm a second
+  fly(game,10);
+  const {start,path}=game.track,z=[];for(let i=3;i<path.length;i+=4)z.push(path[i]+(z.at(-1)??0));
+  expect(z[start]).toBeGreaterThan(0);expect(z[start+1]).toBeLessThan(0);expect(z.at(-1)).toBeLessThan(-100);
+});
+
+test('the run the Go check is tested on is as the game records it now',async()=>{
+  // if not: bun tests/make-run.js > internal/scores/testdata/run.json
+  expect(makeRun(course)).toEqual(await Bun.file('internal/scores/testdata/run.json').json());
 });

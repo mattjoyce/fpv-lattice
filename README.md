@@ -2,13 +2,13 @@
 
 A daily FPV drone course to fly in your browser. Everyone flies the same lattice each day, and the fastest runs go on the table.
 
-**Status: the site runs with a course a day, nine levels and past days, but it is not hosted yet and has no score table.** See [PLAN.md](PLAN.md), and [NOTES.md](NOTES.md) for working on it.
+**Status: the site runs, with a course a day, nine levels, past days and score tables. It is not hosted yet.** See [PLAN.md](PLAN.md), and [NOTES.md](NOTES.md) for working on it.
 
 ## The idea
 
 - One new course a day: a scaffold of beams with numbered gates.
 - Nine levels of it, all with the same gates in the same places: cells of 6, 3 or 1 m, and gates that open 100, 75 or 50% of a face.
-- Everyone flies the same drone. Retry as often as you like; your best run counts.
+- Everyone flies the same drone. Retry as often as you like. Every run can go on the table, which keeps the top 100 of each level.
 - The clock runs from START until every gate is flown, in any order. A crash puts you back about a second and adds 2 seconds to the clock.
 - Turn and zoom the course in a 3D viewer before you fly.
 
@@ -31,7 +31,8 @@ Run one builder at a time on that folder. It answers only on your own machine; t
 Run the builder and follow **Fly** beside a saved course. Plug in a radio (USB joystick mode) or game controller, or use the keyboard:
 W and S for throttle, A and D to turn, arrows to tilt. R starts again; Esc opens sticks, rates and camera.
 
-`flight/` holds the drone, the beams' collisions, the clock and the motor sound. After a change there, run `tools/build-flight.sh`.
+`flight/` holds the drone, the beams' collisions, the clock and the motor sound. After a change there, run `tools/build-flight.sh`
+and `bun tests/make-run.js > internal/scores/testdata/run.json`.
 
 ## Run the site
 
@@ -41,6 +42,12 @@ go run ./cmd/site
 
 It shows today's course at http://localhost:8080 and past ones under **Past days**. It serves nothing of a course whose day has not
 come, so `data/courses` can hold next month's.
+
+Scores are in `data/scores`, a folder for each day and a file for each level, with a run on each line. To take one off, delete its
+line and keep the commas right. Words in `data/scores/blocked.txt`, one a line, are refused in names. Back this folder up too.
+
+The game sends a run's flight path with it, and the server checks that the path goes through START and every gate, misses the beams
+and is no faster than the drone. That stops casual fakes, not determined ones.
 
 ## Check a change
 

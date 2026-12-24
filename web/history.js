@@ -15,7 +15,7 @@ function tile(day){
 function month(days){
   const first=new Date(`${days[0].date.slice(0,7)}-01T00:00Z`),lead=(first.getUTCDay()+6)%7; // weeks start on Monday
   const list=make('ol',{className:'month'},...['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>make('li',{className:'weekday',textContent:d})));
-  for(const day of days.toReversed()){
+  for(const day of [...days].reverse()){
     const li=tile(day),n=lead+ +day.date.slice(8)-1;
     li.style.gridColumn=n%7+1;li.style.gridRow=Math.floor(n/7)+2;
     list.append(li);
@@ -27,7 +27,9 @@ async function load(){
   if(!answer.ok)throw new Error(`days: ${answer.status}`);
   const {days}=await answer.json();
   if(!days.length){message.textContent='No courses yet.';return;}
+  const months=new Map();
+  for(const d of days){const m=d.date.slice(0,7);months.set(m,[...months.get(m)??[],d]);}
+  document.getElementById('months').append(...[...months.values()].flatMap(month));
   message.remove();
-  for(const group of Object.values(Object.groupBy(days,d=>d.date.slice(0,7))))document.getElementById('months').append(...month(group));
 }
 load().catch(error=>{console.error(error);message.textContent='The past days could not be loaded. Try loading the page again.';});

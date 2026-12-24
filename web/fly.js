@@ -3,6 +3,7 @@ import {CHANNELS,createKeys,defaults,device,findPad,inputs,movedAxis,readPad} fr
 import {createFlyScene} from './fly-scene.js';
 import {bestOf,courseAt,courseFile,keepBest,levelName,pageFor,secs,store} from './day.js';
 import {PENALTY} from './rules.js';
+import {TOP,dayScores,placeOf,sendRun,showTable} from './scores.js';
 
 const $=id=>document.getElementById(id);
 const say=text=>{$('message').textContent=text;};
@@ -43,7 +44,7 @@ function hum(state,on,dt){
 /* ---------- the run ---------- */
 const GAP=0.25;          // s: a longer frame ends a run (a hidden tab, say); every shorter one is flown in full, so the clock is true
 const EDGE=[0.92,0.8];   // how far out the marker goes, with room for its words
-let game,scene,course,core,keys=createKeys();
+let game,scene,course,core,day,level,keys=createKeys();
 let flying=false,setting=false,kind='',flownBy='',last=0,pressed=true,noteUntil=0;
 
 const best=()=>bestOf(course,kind);
@@ -51,25 +52,70 @@ const inputKind=()=>findPad()?'radio':'keyboard';
 
 function note(text,seconds=2){$('note').textContent=text;noteUntil=performance.now()+1000*seconds;}
 function restart(){
+  unsent=null;
   game.restart();keys.reset();kind=inputKind();flownBy=device(findPad());
   scene.mark(game.flown,false);
   $('split').textContent='';$('note').textContent='';$('go').blur();$('card').hidden=true;$('hud').hidden=false; // a hidden button keeps the focus for a moment, and Enter would press it
   flying=true;last=performance.now();
 }
 function card(title,text,go,splits=[]){
+  $('sign').hidden=$('board').hidden=true;$('placed').textContent='';
   $('title').textContent=title;$('text').textContent=text;$('go').textContent=go;
   $('splits').replaceChildren(...splits.map((t,i)=>Object.assign(document.createElement('li'),{textContent:`${i+1}: ${secs(t)}`})));
   $('card').hidden=false;$('go').focus({preventScroll:true});
 }
 function finish(){
-  flying=false;$('marker').hidden=true;
+  flying=false;ended=performance.now();$('marker').hidden=true;
   const was=best(),time=game.time;
   if(!was||time<was.time)keepBest(course,kind,{time,splits:game.splits});
   [523,659,784,1047].forEach((f,i)=>beep(f,0.2,i*0.12));
   const crashes=game.crashes?` with ${game.crashes} crash${game.crashes>1?'es':''} (+${PENALTY*game.crashes} s)`:'';
   const against=!was?'Your first time on this course.':time<was.time?`Your best yet, by ${(was.time-time).toFixed(2)} s.`:`Your best is ${secs(was.time)}.`;
   card(secs(time)+' s',`All ${game.flown.length} gates${crashes}. ${against}`,'Fly again',game.splits);
+  offer({time:Math.round(1000*time)/1000,input:kind,track:game.track});
 }
+
+/* ---------- the score table ---------- */
+let unsent=null; // the last run, while it can still go on the table
+let ended=-1e9;  // when it ended: keys pressed just after are still flying, not typing
+const HANDS_OFF=700; // ms
+
+function board(table,mine){
+  showTable($('scores'),table,mine);$('board').hidden=!table.length;
+  $('board').querySelector('.mine')?.scrollIntoView({block:'nearest'});
+}
+/* Show where the run would come, and ask for a name if it gets on. */
+async function offer(run){
+  if(!level)return; // a course as drawn has no table
+  unsent=run;
+  let scores,known=true;
+  try{scores=await dayScores(day);}
+  catch(error){console.warn(error);scores={};known=false;} // sending the run may still work, and says where it came
+  if(unsent!==run||!scores)return;
+  const table=scores[level]??[],place=placeOf(table,run.time);
+  if(place>TOP||!run.track){
+    $('placed').textContent=run.track?`The top ${TOP} ends at ${secs(table.at(-1).time)}.`:'A run over ten minutes can\'t go on the table.';
+    board(table);return;
+  }
+  $('rank').textContent=!known?'Your name, for the score table:':place===1?'First place! Your name:':`Number ${place}! Your name:`;
+  $('who').value=store.get('name')??'';$('sign').hidden=false;$('sign').querySelector('button').disabled=false;
+  board(table);$('who').focus({preventScroll:true});$('who').select();
+}
+$('sign').onsubmit=async e=>{
+  e.preventDefault();
+  const run=unsent,button=$('sign').querySelector('button');if(!run||button.disabled)return;
+  const name=$('who').value;button.disabled=true;
+  try{
+    const {rank,table}=await sendRun(day,level,{...run,name});
+    if(unsent!==run)return;
+    store.set('name',name.trim());unsent=null;$('sign').hidden=true;
+    $('placed').textContent=rank?`${table[rank-1].name} is number ${rank}.`:'Others got in first, and it is no longer in the top 100.';
+    board(table,table[rank-1]?.id);$('go').focus({preventScroll:true});
+  }catch(error){
+    console.warn(error);if(unsent!==run)return;
+    $('placed').textContent=error.refused?`Not saved: ${error.message}.`:'Not saved: the site did not answer. Try again.';button.disabled=false;
+  }
+};
 function happened(e){
   if(e.type==='start'){scene.mark(game.flown,true);beep(880,0.2);}
   else if(e.type==='gate'){
@@ -184,7 +230,7 @@ for(const id of ['cam','fov','volume']){
 /* Opening the settings ends the run: there is no pause to think in. */
 function settings(){
   if(setting)return;
-  setting=true;flying=false;$('hud').hidden=true;
+  setting=true;flying=false;unsent=null;$('hud').hidden=true;
   for(const id of ['cam','fov','volume'])$(id).value=S[id];
   rateRows();delete $('axes').dataset.pad;$('settings').showModal();
 }
@@ -200,7 +246,9 @@ function ready(){
 }
 addEventListener('gamepadconnected',()=>{if(game&&!flying&&!setting&&!game.finished)ready();});
 addEventListener('keydown',e=>{
-  if(e.repeat&&e.target.closest?.('.card')){e.preventDefault();return;} // a key held since before the card came up doesn't press its button
+  // A key held since before the card came up, or hit just after, doesn't press its button or go in the name.
+  if(e.target.closest?.('.card')&&(e.repeat&&e.code!=='Backspace'||performance.now()-ended<HANDS_OFF)){e.preventDefault();return;}
+  if(e.target===$('who'))return; // Esc too: the settings would drop the run
   if(!game||e.repeat||setting||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='KeyR')begin();
   else if(e.code==='Escape'){e.preventDefault();settings();} // or the same key press closes them again
@@ -210,7 +258,8 @@ $('setup').onclick=settings;
 
 /* ---------- loading ---------- */
 async function load(){
-  const asked=new URLSearchParams(location.search),name=asked.get('course')??'sample',level=asked.get('level');
+  const asked=new URLSearchParams(location.search),name=asked.get('course')??'sample';
+  day=name;level=asked.get('level');
   const [file,wasm]=await Promise.all([courseFile(name),fetch('sim.wasm')]);
   course=file&&courseAt(file,level);
   if(!course)return say('There is no course with that name.');

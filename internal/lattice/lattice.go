@@ -147,6 +147,13 @@ type Course struct {
 	WallFaces []string `json:"wall_faces,omitempty"` // the panels' faces, in the same order
 }
 
+// Ring gives the START ring's centre and radius in metres, as startRing in web/shape.js does. It shrinks with cells under 4 m.
+func (c *Course) Ring() (centre [3]float64, radius float64) {
+	s := scale(c.ShortSide())
+	radius = 2.5 * s
+	return [3]float64{c.Start.X, radius + 0.6*s, c.Start.Z}, radius
+}
+
 // ErrParams is wrapped by every error Check returns.
 var ErrParams = errors.New("lattice")
 

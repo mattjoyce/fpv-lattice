@@ -18,6 +18,10 @@
   <section class="card" id="card" hidden>
     <h1 id="title"></h1>
     <p id="text"></p>
+    <form id="sign" hidden><label for="who" id="rank"></label>
+      <div class="row"><input id="who" maxlength="16" required autocomplete="nickname" spellcheck="false"><button>Put it on the table</button></div></form>
+    <p id="placed" role="status"></p>
+    <div id="board" hidden><table class="scores" id="scores"></table></div>
     <ol id="splits"></ol>
     <p class="hint" id="input"></p>
     <div class="row"><button id="go"></button><button id="setup">Sticks and rates</button><a id="look">Back to the course</a></div>
