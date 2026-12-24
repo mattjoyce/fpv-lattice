@@ -28,6 +28,8 @@ function wake(){
   }
   audio?.resume();
 }
+// A hidden page draws no frames, and the motors would drone on at their last note.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)audio?.suspend();else audio?.resume();});
 function beep(tone,length=0.12,after=0){
   if(!audio||!S.volume)return;
   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+after;
