@@ -38,7 +38,7 @@ func TestOnlyDaysThatHaveCome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := New(store, tables, fstest.MapFS{"index.html": {Data: []byte("page")}, "courses/sample.json": {Data: []byte(`{"name":"Sample"}`)}})
+	h := New(store, tables, fstest.MapFS{"index.html": {Data: []byte("page")}, "courses/sample.json": {Data: []byte(`{"name":"Sample"}`)}}, "")
 	get := func(url string, want int) string {
 		t.Helper()
 		w := httptest.NewRecorder()

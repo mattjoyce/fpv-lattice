@@ -2,11 +2,15 @@
 package site
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,9 +27,10 @@ const policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-sr
 	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // New serves the pages at /, each day's course at /courses/<date>.json, the days so far at /api/days, and a day's score tables at
-// /api/scores/<date>, where a level takes new runs.
-func New(store *courses.Store, tables *scores.Store, web fs.FS) http.Handler {
-	files := http.FileServerFS(web)
+// /api/scores/<date>, where a level takes new runs. Behind a proxy, ipHeader names the header it puts the visitor's address in; it is
+// "" where visitors connect directly, as they could send any header they like.
+func New(store *courses.Store, tables *scores.Store, web fs.FS, ipHeader string) http.Handler {
+	files, limit := tagged(web), newLimiter()
 	mux := http.NewServeMux()
 	mux.Handle("GET /", files)
 	mux.HandleFunc("GET /courses/{file}", func(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +60,10 @@ func New(store *courses.Store, tables *scores.Store, web fs.FS) http.Handler {
 		reply(w, out, err)
 	})
 	mux.HandleFunc("POST /api/scores/{date}/{level}", func(w http.ResponseWriter, r *http.Request) {
+		if !limit.allow(visitor(address(r, ipHeader))) {
+			reply(w, nil, errOften)
+			return
+		}
 		out, err := add(store, tables, w, r)
 		reply(w, out, err)
 	})
@@ -69,12 +78,51 @@ func New(store *courses.Store, tables *scores.Store, web fs.FS) http.Handler {
 	})
 }
 
+// tagged serves files with one tag made from them all, so a browser fetches them again only when the site has changed.
+func tagged(web fs.FS) http.Handler {
+	sum, files := sha256.New(), http.FileServerFS(web)
+	err := fs.WalkDir(web, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, err := fs.ReadFile(web, path)
+		sum.Write(fmt.Appendf(nil, "%s %d\n", path, len(raw)))
+		sum.Write(raw)
+		return err
+	})
+	if err != nil {
+		slog.Warn("site: files go out without a tag", "err", err)
+		return files
+	}
+	tag := `"` + hex.EncodeToString(sum.Sum(nil)[:8]) + `"`
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", tag)
+		files.ServeHTTP(w, r)
+	})
+}
+
+func address(r *http.Request, header string) string {
+	if header != "" {
+		if a := r.Header.Get(header); a != "" {
+			return a
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 type added struct {
 	Rank  int            `json:"rank"` // 0 when it is off the end of the table
 	Table []scores.Entry `json:"table"`
 }
 
-var errRequest = errors.New("that is not a run")
+var (
+	errRequest = errors.New("that is not a run")
+	errOften   = errors.New("that is a lot of runs at once, so wait a minute and send it again")
+)
 
 func add(store *courses.Store, tables *scores.Store, w http.ResponseWriter, r *http.Request) (*added, error) {
 	date, level := r.PathValue("date"), r.PathValue("level")
@@ -108,6 +156,8 @@ func reply(w http.ResponseWriter, v any, err error) {
 		switch {
 		case errors.Is(err, courses.ErrNotFound):
 			status, text = http.StatusNotFound, "there is no such course"
+		case errors.Is(err, errOften):
+			status, text = http.StatusTooManyRequests, err.Error()
 		case errors.Is(err, scores.ErrRun): // the log says why; saying it here would help a faker
 			status, text = http.StatusBadRequest, scores.ErrRun.Error()
 		case errors.Is(err, scores.ErrName), errors.Is(err, scores.ErrBlocked), errors.Is(err, errRequest):

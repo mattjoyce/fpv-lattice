@@ -1,0 +1,13 @@
+# Courses to come, scores and private notes must never get into an image.
+*
+!go.mod
+!*.go
+!cmd
+!internal
+!web
+!builder
+**/.*
+**/*.md
+**/*_test.go
+web/courses/*
+!web/courses/sample.json
