@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.js';
-import {cameraDistance,coursePoints,faceCorners,ringPositions,startRing} from './shape.js';
+import {AMBER,START_BLUE,empty,gate,label,outline,pane,solids,startGate} from './parts.js';
+import {cameraDistance,coursePoints,faceCorners,startRing} from './shape.js';
 
 /* Shows one course: beams, wall panels, numbered gates and START. Drag to turn, scroll or pinch to zoom, right-drag or two fingers to
    move. It draws only when something changes, so a page left open costs nothing.
@@ -7,54 +8,9 @@ import {cameraDistance,coursePoints,faceCorners,ringPositions,startRing} from '.
    show(course, {keep}) draws a course; keep leaves the camera where it is unless the lattice changed size.
    layer(faces) marks faces that can be clicked (onPick gets the face); layer(null) puts them away.
    mark(face) outlines one face, null none. reset() goes back to the first view. */
-const COLOUR={back:'#101a20',grid:'#2b404b',beam:'#9aa6ad',wall:'#a77067',gate:'#ffb547',start:'#3d9bff',layer:'#8cc4ff',mark:'#ffffff'};
+const COLOUR={back:'#101a20',grid:'#2b404b',beam:'#9aa6ad',wall:'#a77067',layer:'#8cc4ff',mark:'#ffffff'};
 const FOV=45, LABEL=24, CLICK=5; // degrees, px high, px a click may wander
 const FIRST_VIEW=new THREE.Vector3(0.62,0.42,1).normalize(); // from in front of the lattice, to its right and above
-
-function label(text,colour,wide=1){
-  const c=document.createElement('canvas');c.width=64*wide;c.height=64;
-  const x=c.getContext('2d');
-  x.fillStyle='rgba(16,26,32,.82)';x.beginPath();x.roundRect(2,2,c.width-4,60,30);x.fill();
-  x.fillStyle=colour;x.font='bold 38px system-ui, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,c.width/2,34);
-  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map,depthTest:false,sizeAttenuation:false}));
-  s.userData.wide=wide;s.renderOrder=5;
-  return s;
-}
-
-function solids(boxes,colour){
-  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:colour}),boxes.length);
-  const m=new THREE.Matrix4();
-  boxes.forEach(([x,z,hx,hz,,,y0,y1],i)=>mesh.setMatrixAt(i,m.makeScale(2*hx,y1-y0,2*hz).setPosition(x,(y0+y1)/2,z)));
-  return mesh;
-}
-
-const positions=list=>new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(list,3));
-const sheer=(color,opacity)=>new THREE.MeshBasicMaterial({color,opacity,transparent:true,side:THREE.DoubleSide,depthWrite:false});
-
-function pane(corners,colour,opacity){
-  const geometry=positions(corners.flat());geometry.setIndex([0,1,2,0,2,3]);
-  return new THREE.Mesh(geometry,sheer(colour,opacity));
-}
-const outline=(corners,colour)=>new THREE.LineLoop(positions(corners.flat()),new THREE.LineBasicMaterial({color:colour}));
-
-function gate(g,i){
-  const width=g.width??g.size,height=g.height??g.size,out=new THREE.Group();
-  const corners=faceCorners(g,width,height),band=Math.min(0.15,Math.max(0.015,0.05*Math.min(width,height)));
-  const ring=new THREE.Mesh(positions(ringPositions(corners,faceCorners(g,width-2*band,height-2*band))),sheer(COLOUR.gate,1));
-  const number=label(String(i+1),COLOUR.gate);number.position.set(g.x,g.y,g.z);
-  out.add(pane(corners,COLOUR.gate,0.1),ring,outline(corners,COLOUR.gate),number);
-  return out;
-}
-
-function startGate(course){
-  const {x,y,z,r,h}=startRing(course),out=new THREE.Group();
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,0.05*r,8,48),new THREE.MeshBasicMaterial({color:COLOUR.start}));
-  ring.position.set(x,y,z);ring.rotation.y=-h;
-  const word=label('START',COLOUR.start,2.4);word.position.set(x,y,z);
-  out.add(ring,word);
-  return out;
-}
 
 function ground(course){
   const [x0,,z0,x1,,z1]=course.bounds,reach=2*Math.max(x1-x0,-z0),step=[0.5,1,2,5,10,20].find(s=>reach/s<=24)??50;
@@ -63,9 +19,13 @@ function ground(course){
   return grid;
 }
 
-function empty(group){
-  group.traverse(o=>{if(o!==group){o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();o.dispose?.();}});
-  group.clear();
+/* A gate with its number, and START with its name, readable at any distance. */
+function named(object,at,text,colour,wide){
+  const name=label(text,colour,wide);
+  name.material.depthTest=false;name.material.sizeAttenuation=false;name.renderOrder=5;
+  name.position.set(at.x,at.y,at.z);
+  object.add(name);
+  return object;
 }
 
 export function createViewer(host,{onPick}={}){
@@ -116,7 +76,9 @@ export function createViewer(host,{onPick}={}){
   function show(next,{keep=false}={}){
     const same=course&&String(course.bounds)===String(next.bounds);
     course=next;empty(shown);
-    shown.add(ground(course),solids(course.beams,COLOUR.beam),startGate(course),...course.targets.map(gate));
+    shown.add(ground(course),solids(course.beams,COLOUR.beam),
+      named(startGate(course),startRing(course),'START',START_BLUE,2.4),
+      ...course.targets.map((g,i)=>named(gate(g),g,String(i+1),AMBER)));
     if(course.panels?.length)shown.add(solids(course.panels,COLOUR.wall));
     sizeLabels();
     if(!same||!keep)reset();

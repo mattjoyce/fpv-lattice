@@ -1,0 +1,108 @@
+diff --git a/src/native/plant.c b/src/native/plant.c
+index 588fa93..32d5821 100644
+--- a/src/native/plant.c
++++ b/src/native/plant.c
+@@ -557,6 +557,77 @@ const PlantParams PLANT_TABLE[SIM_AIRFRAME_COUNT] = {
+   .pack_ah = 0.30,
+   .r_cell_slow = 0.012,
+ },
++/* ---------------------------------------------------------------------
++ * SIM_AIRFRAME_AIR75: a BetaFPV Air75 II class 1S whoop, added 2026-11-28 for one
++ * personal-use trainer (FPVTrainer), not upstream. Owner's numbers: 75 mm
++ * diagonal motor to motor, 22,000 kV motors, Gemfan 1614 (40 mm, 1.4 inch
++ * pitch), 20 g dry and a 14 g cell, 34 g all up. LIFE SIZE: len_scale 1,
++ * because the trainer's world is in real metres.
++ *
++ * DERIVED, then measured on the built module (FPVTrainer tools/bf-core.js):
++ * kt for about 4.8 to one at about 52,000 rpm; kq through the same figure
++ * of merit identity as the others at 0.33, a 40 mm blade sitting a little
++ * above the 31 mm one in Reynolds number; r_motor and r_cell for about 23 A
++ * at the pack and a fresh cell sagging to about 3.6 V. Inertia is the 65 mm
++ * whoop's scaled by mass and arm squared. Drag areas are the 65 mm whoop's
++ * scaled by span squared, plus the cell's own front and side.
++ * ------------------------------------------------------------------- */
++[SIM_AIRFRAME_AIR75] = {
++  .mass_kg = 0.034,
++  .inertia = { 1.18e-5, 1.46e-5, 2.46e-5 },
++  .gravity = 9.80665,
++  .arm_x = 0.0265165042944955, /* 0.075 / (2 sqrt 2) */
++  .arm_y = 0.0265165042944955,
++  .kt = 1.3495e-8,
++  .kq = 8.562e-11,   /* figure of merit 0.33 */
++  .ke = 4.34062e-4,  /* 22,000 kV, the plate: 60 / (2 pi 22000) */
++  .r_motor = 0.210,
++  .j_rotor = 3.5e-8,
++  .cells = 1.0,
++  .r_cell = 0.026,
++  .cda_plan = 0.0034,
++  .cda_front = 0.0012,
++  .cda_side = 0.0014,
++  .k_body_lift = 0.00087,
++  .rho = 1.225,
++  .k_propwash = 0.05,
++  .prop_r = 0.020,
++  .k_rotor_drag = 0.70,
++  .k_rotor_axial = 1.10,
++  .k_ground = 1.0,
++  .k_inflow = 0.0056595, /* 1.4 inch pitch, 35.56 mm over 2 pi */
++  .torque_ind = 0.33,
++  .k_duct = 1.0,
++  .duct_fade = 0.0,
++  .k_duct_lip = 0.0,
++  .spin = { -1.0, 1.0, 1.0, -1.0 },
++  .pos_x = { -0.0265165042944955, 0.0265165042944955,
++             -0.0265165042944955, 0.0265165042944955 },
++  .pos_y = { -0.0265165042944955, -0.0265165042944955,
++             0.0265165042944955, 0.0265165042944955 },
++  .pos_z = { 0.007, 0.007, 0.007, 0.007 },
++  .cant_radial_deg = { 0.47, 0.28, 0.38, 0.20 },
++  .cant_tangent_deg = { -0.3, 0.47, 0.2, -0.4 },
++  .hull_hx = 0.0316,
++  .hull_hy = 0.0316,
++  .hull_hz_down = 0.011,
++  .hull_hz_up = 0.022,
++  .contact_patch_r = 0.013,
++  .contact_arm_max = 0.070,
++  .vib_ref_w = 5445.0,
++  .camera_x = 0.028,
++  .camera_y = 0.0,
++  .camera_z = 0.014,
++  .len_scale = 1.0,
++  .ground_tip_accel = 3000.0,
++  .ducted = 1,
++  .inertia_real = { 1.18e-5, 1.46e-5, 2.46e-5 },
++  .j_rotor_real = 3.5e-8,
++  .r_cell_real = 0.026,
++  .k_ground_real = 1.0,
++  .pack_ah = 0.45,
++  .r_cell_slow = 0.010,
++},
+ };
+ 
+ /*
+diff --git a/src/native/sim_abi.h b/src/native/sim_abi.h
+index 3131bc2..7654aef 100644
+--- a/src/native/sim_abi.h
++++ b/src/native/sim_abi.h
+@@ -408,6 +408,7 @@ double sim_real_curve(int what, double x, double xp);
+  */
+ #define SIM_AIRFRAME_5IN_ID 0
+ #define SIM_AIRFRAME_WHOOP65_ID 1
++#define SIM_AIRFRAME_AIR75_ID 2 /* FPVTrainer addition: Air75 II class 1S, life size */
+ int sim_set_airframe(int id);
+ 
+ /* Which airframe is in force. */
+diff --git a/src/native/sim_internal.h b/src/native/sim_internal.h
+index 52c84e3..04a6cfc 100644
+--- a/src/native/sim_internal.h
++++ b/src/native/sim_internal.h
+@@ -195,7 +195,8 @@ typedef struct {
+  */
+ #define SIM_AIRFRAME_5IN 0
+ #define SIM_AIRFRAME_WHOOP65 1
+-#define SIM_AIRFRAME_COUNT 2
++#define SIM_AIRFRAME_AIR75 2
++#define SIM_AIRFRAME_COUNT 3
+ 
+ typedef struct {
+   /* rigid body, world frame */

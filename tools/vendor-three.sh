@@ -8,10 +8,10 @@ mkdir -p "$work/node_modules/three"
 curl -sSfL "https://registry.npmjs.org/three/-/three-$version.tgz" | tar xz -C "$work/node_modules/three" --strip-components 1
 cat >"$work/entry.js" <<'JS'
 export {
-  AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute,
-  GridHelper, Group, InstancedMesh, LineBasicMaterial, LineLoop, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial,
-  PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
-  WebGLRenderer,
+  AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog,
+  GridHelper, Group, HemisphereLight, InstancedMesh, LineBasicMaterial, LineLoop, Matrix4, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, Scene, Sprite, SpriteMaterial,
+  SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 export {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 JS

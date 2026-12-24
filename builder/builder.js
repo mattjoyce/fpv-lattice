@@ -161,7 +161,8 @@ function row(c){
   const tools=document.createElement('div');tools.className='row';
   tools.append(button('Open',`Open ${c.name}`,()=>load(c)));
   const view=document.createElement('a');view.href=`/?course=${c.slug}`;view.target='_blank';view.textContent='View';
-  tools.append(view);
+  const fly=view.cloneNode();fly.href=`/fly.html?course=${c.slug}`;fly.textContent='Fly';
+  tools.append(view,fly);
   if(!c.locked){
     const date=document.createElement('input');
     Object.assign(date,{type:'date',min:today,value:c.date??''});date.setAttribute('aria-label',`Day for ${c.name}`);
