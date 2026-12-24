@@ -12,17 +12,19 @@ const delta=d=>(d<0?'−':'+')+Math.abs(d).toFixed(2);
 /* ---------- kept in this browser: settings, and the best run of each course (day.js) ---------- */
 const saved=store.get('fpv-lattice')??{};
 const within=(v,lo,hi,otherwise)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):otherwise;
-const S={cam:within(saved.cam,0,60,20),fov:within(saved.fov,70,150,110),volume:within(saved.volume,0,1,0.5),
+const S={cam:within(saved.cam,0,60,20),fov:within(saved.fov,70,150,110),volume:within(saved.volume,0,1,0.5),tone:within(saved.tone,0,1,0.5),
   rates:normalRates(saved.rates??AIR75_RATES),pads:saved.pads??{}};
 const save=()=>store.set('fpv-lattice',S);
 const mapOf=pad=>S.pads[pad.id]??=defaults(pad);
 
 /* ---------- sound ---------- */
 let audio=null,rotor=null;const accel=createAccelEstimator();
+/* Tone runs from deep to high: 1 is a whoop as it is, 0.5 a five-inch quad. The deep half loses the motors' whine too. */
+const voice=()=>paramsFor({size:1-S.tone,character:Math.min(0.5,S.tone)});
 function wake(){
   if(!audio&&window.AudioContext){
     audio=new AudioContext();
-    rotor=createRotorVoice(audio,audio.destination,paramsFor({}));
+    rotor=createRotorVoice(audio,audio.destination,voice());
   }
   audio?.resume();
 }
@@ -39,6 +41,16 @@ function hum(state,on,dt){
   const [ox,oy,oz]=state.omega,[x,y,z,w]=state.q,[vx,vy,vz]=state.vel;
   const up=vx*2*(x*y-w*z)+vy*(1-2*(x*x+z*z))+vz*2*(y*z+w*x);
   rotor.update({on:true,thrust:state.thrust,alpha:accel.update([-oz,-ox,-oy],dt),yawRate:-oy,wash:washFrom(up,state.thrust)},dt);
+}
+
+/* In the settings: the motors for a moment after the volume or tone moves, from a hover up to a punch and back. */
+const SAMPLE=1.6,HOVER=0.2; // s; the thrust that holds the drone up
+let sampleEnd=0;
+function sample(now,dt){
+  const left=(sampleEnd-now)/1000;
+  if(left<=0||!rotor)return hum(game.state,false,dt);
+  rotor.setVolume(S.volume);
+  rotor.update({on:true,thrust:HOVER+0.4*Math.sin(Math.PI*Math.min(1,left/(SAMPLE/2)))**2,alpha:[0,0,0],yawRate:0,wash:0},dt);
 }
 
 /* ---------- the run ---------- */
@@ -144,7 +156,7 @@ function point(){
 function frame(now){
   requestAnimationFrame(frame);
   const gap=(now-last)/1000,dt=Math.min(GAP,Math.max(0,gap)),pad=findPad(),map=pad&&mapOf(pad);last=now;
-  if(setting){showSticks(pad,map);hum(game.state,false,dt);return;}
+  if(setting){showSticks(pad,map);sample(now,dt);return;}
   const down=!!pad?.buttons[map.restart]?.pressed;
   if(down&&!pressed){if(flying||!$('card').hidden)begin();}
   pressed=down;
@@ -223,15 +235,19 @@ function rateRows(){
 }
 $('type').onchange=e=>{S.rates=normalRates({type:e.target.value});save();rateRows();};
 $('stock').onclick=()=>{S.rates=normalRates(AIR75_RATES);save();rateRows();};
-for(const id of ['cam','fov','volume']){
+for(const id of ['cam','fov']){
   const input=$(id);
   input.onchange=()=>{S[id]=within(input.valueAsNumber,+input.min,+input.max,S[id]);input.value=S[id];save();};
 }
+for(const id of ['volume','tone'])$(id).oninput=e=>{
+  S[id]=e.target.valueAsNumber;save();
+  wake();rotor?.setParams(voice());sampleEnd=performance.now()+1000*SAMPLE;
+};
 /* Opening the settings ends the run: there is no pause to think in. */
 function settings(){
   if(setting)return;
-  setting=true;flying=false;unsent=null;$('hud').hidden=true;
-  for(const id of ['cam','fov','volume'])$(id).value=S[id];
+  setting=true;sampleEnd=0;flying=false;unsent=null;$('hud').hidden=true;
+  for(const id of ['cam','fov','volume','tone'])$(id).value=S[id];
   rateRows();delete $('axes').dataset.pad;$('settings').showModal();
 }
 $('settings').addEventListener('close',()=>{

@@ -16,7 +16,7 @@ export type Params = {
   bb:number, bbCenter:number, am:number, loud:number, motorVol:number, jitter:number, drift:number, detune:number, alphaFull:number,
   yawFull:number, yawHold:number, idle:number, width:number, washDepth:number, washDiff:number, vol:number,
 };
-/* The four pilot settings. volume: the trainer's rotorVol, 0 (off) to 3, BASELINE at 0.5. size: 0 whoop to 1 five-inch. character:
+/* The four pilot settings. volume: the trainer's rotorVol, 0 (off) to 3, BASELINE at 0.5. size: 0 whoop, 0.5 five-inch, 1 deeper still. character:
    0 smooth to 1 raw. split: 0 subtle to 1 strong. Character and split are BASELINE in the middle. */
 export type Settings = {volume:number, size:number, character:number, split:number};
 /* One frame of flight as the sound needs it. Rates and accelerations are body axes in the pilot's sense: roll right, pitch nose down,
@@ -46,10 +46,10 @@ export const RANGES:Readonly<Record<keyof Params,readonly [number,number]>> = Ob
    With one, the settings move from it instead of from BASELINE (paramsFor). */
 export type Base = {size:number, params:Params, at:number};
 
-/* What each setting moves. Size runs whoop to five-inch; character and split run [low end, BASELINE, high end]. Fixed for everyone:
+/* What each setting moves. Size runs whoop, five-inch, deeper still; character and split run [low end, BASELINE, high end]. Fixed for everyone:
    blades, loud, am, idle, yawHold, bright and the output trim vol. */
-const SIZE:Readonly<Record<string,readonly [number,number]>> = Object.freeze({fsMax:[720,420],lag:[0.012,0.03],decay:[3.5,6],cog:[62,84],
-  bbCenter:[4,5],elec:[4.5,1.5]});
+const SIZE:Readonly<Record<string,readonly [number,number,number]>> = Object.freeze({fsMax:[720,420,240],lag:[0.012,0.03,0.03],
+  decay:[3.5,6,8],cog:[62,84,84],bbCenter:[4,5,5],elec:[4.5,1.5,0]});
 const CHARACTER:Readonly<Record<string,readonly [number,number,number]>> = Object.freeze({imb:[-48,-36,-24],side:[-46,-35,-24],
   detune:[0.3,1,2.2],drift:[4,12,28],jitter:[2,6,18],whine:[-60,-46,-34],bb:[-20,-14,-8]});
 const SPLIT:Readonly<Record<string,readonly [number,number,number]>> = Object.freeze({alphaFull:[1060,530,265],yawFull:[500,250,125],
@@ -74,7 +74,7 @@ export function paramsFor(s:Partial<Settings>, base:Base|null = null):Params {
   const split = unit(s.split,SETTINGS.split);
   if (!base) {
     const p:Params = {...BASELINE};
-    for (const [k,r] of Object.entries(SIZE)) p[k as keyof Params] = lerp(r[0],r[1],size);
+    for (const [k,r] of Object.entries(SIZE)) p[k as keyof Params] = across(r,size);
     for (const [k,r] of Object.entries(CHARACTER)) p[k as keyof Params] = across(r,character);
     for (const [k,r] of Object.entries(SPLIT)) p[k as keyof Params] = across(r,split);
     return p;
@@ -84,7 +84,7 @@ export function paramsFor(s:Partial<Settings>, base:Base|null = null):Params {
     const k = key as keyof Params, [lo,hi] = RANGES[k];
     p[k] = Math.max(lo,Math.min(hi,SCALED.has(k) ? p[k]*(to/from) : p[k]+(to-from)));
   };
-  for (const [k,r] of Object.entries(SIZE)) move(k,lerp(r[0],r[1],base.size),lerp(r[0],r[1],size));
+  for (const [k,r] of Object.entries(SIZE)) move(k,across(r,base.size),across(r,size));
   for (const [k,r] of Object.entries(CHARACTER)) move(k,r[1],across(r,character));
   for (const [k,r] of Object.entries(SPLIT)) move(k,r[1],across(r,split));
   return p;

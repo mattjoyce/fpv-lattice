@@ -24,13 +24,19 @@
     <div id="board" hidden><table class="scores" id="scores"></table></div>
     <ol id="splits"></ol>
     <p class="hint" id="input"></p>
-    <div class="row"><button id="go"></button><button id="setup">Sticks and rates</button><a id="look">Back to the course</a></div>
+    <div class="row"><button id="go"></button><button id="setup">Settings</button><a id="look">Back to the course</a></div>
   </section>
   <div class="message" id="message" role="status">Loading the course…</div>
 </main>
 <dialog id="settings">
   <form method="dialog">
-    <h1>Sticks and rates</h1>
+    <h1>Settings</h1>
+    <h2>Motor sound</h2>
+    <div class="two">
+      <label>Volume<input id="volume" type="range" min="0" max="1" step="0.05"><span class="ends"><span>Off</span><span>Loud</span></span></label>
+      <label>Tone<input id="tone" type="range" min="0" max="1" step="0.05"><span class="ends"><span>Deep</span><span>High</span></span></label>
+    </div>
+    <p class="hint">Move either one to hear it.</p>
     <h2>Sticks</h2>
     <p class="hint" id="pad"></p>
     <table id="axes"></table>
@@ -38,11 +44,10 @@
     <p><label>Type <select id="type"><option value="ACTUAL">Actual</option><option value="BETAFLIGHT">Betaflight</option></select></label>
       <button type="button" id="stock">Air75 stock rates</button></p>
     <table id="rates"></table>
-    <h2>View and sound</h2>
-    <div class="three">
-      <label>Camera angle, °<input id="cam" type="number" min="0" max="60"></label>
+    <h2>Camera</h2>
+    <div class="two">
+      <label>Angle, °<input id="cam" type="number" min="0" max="60"></label>
       <label>Field of view, °<input id="fov" type="number" min="70" max="150"></label>
-      <label>Motor sound<input id="volume" type="range" min="0" max="1" step="0.05"></label>
     </div>
     <p class="right"><button>Done</button></p>
   </form>

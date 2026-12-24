@@ -32,8 +32,9 @@ dialog table{border-spacing:0 6px;width:100%}
 dialog th{text-align:left;font-weight:500;color:var(--dim)}
 dialog td,dialog th{padding-right:8px}
 #rates input{width:84px}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end}
-.three input{display:block;width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:end}
+.two input{display:block;width:100%}
+.ends{display:flex;justify-content:space-between;color:var(--dim);font-size:13px}
 .right{text-align:right}
 meter{width:110px}
 [hidden]{display:none!important}
