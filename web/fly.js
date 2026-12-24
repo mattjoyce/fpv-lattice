@@ -88,16 +88,16 @@ function board(table,mine){
 async function offer(run){
   if(!level)return; // a course as drawn has no table
   unsent=run;
-  let scores;
+  let scores,known=true;
   try{scores=await dayScores(day);}
-  catch(error){console.error(error);if(unsent===run)$('placed').textContent='The score table could not be reached, so this run is not on it.';return;}
+  catch(error){console.warn(error);scores={};known=false;} // sending the run may still work, and says where it came
   if(unsent!==run||!scores)return;
   const table=scores[level]??[],place=placeOf(table,run.time);
   if(place>TOP||!run.track){
     $('placed').textContent=run.track?`The top ${TOP} ends at ${secs(table.at(-1).time)}.`:'A run over ten minutes can\'t go on the table.';
     board(table);return;
   }
-  $('rank').textContent=place===1?'First place! Your name:':`Number ${place}! Your name:`;
+  $('rank').textContent=!known?'Your name, for the score table:':place===1?'First place! Your name:':`Number ${place}! Your name:`;
   $('who').value=store.get('name')??'';$('sign').hidden=false;$('sign').querySelector('button').disabled=false;
   board(table);$('who').focus({preventScroll:true});$('who').select();
 }
@@ -107,9 +107,8 @@ $('sign').onsubmit=async e=>{
   const name=$('who').value;button.disabled=true;
   try{
     const {rank,table}=await sendRun(day,level,{...run,name});
-    store.set('name',name.trim());
     if(unsent!==run)return;
-    unsent=null;$('sign').hidden=true;
+    store.set('name',name.trim());unsent=null;$('sign').hidden=true;
     $('placed').textContent=rank?`${table[rank-1].name} is number ${rank}.`:'Others got in first, and it is no longer in the top 100.';
     board(table,table[rank-1]?.id);$('go').focus({preventScroll:true});
   }catch(error){
@@ -249,7 +248,7 @@ addEventListener('gamepadconnected',()=>{if(game&&!flying&&!setting&&!game.finis
 addEventListener('keydown',e=>{
   // A key held since before the card came up, or hit just after, doesn't press its button or go in the name.
   if(e.target.closest?.('.card')&&(e.repeat&&e.code!=='Backspace'||performance.now()-ended<HANDS_OFF)){e.preventDefault();return;}
-  if(e.target===$('who'))return;
+  if(e.target===$('who'))return; // Esc too: the settings would drop the run
   if(!game||e.repeat||setting||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='KeyR')begin();
   else if(e.code==='Escape'){e.preventDefault();settings();} // or the same key press closes them again

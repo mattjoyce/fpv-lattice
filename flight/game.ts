@@ -30,8 +30,8 @@ const REWIND=1, KEEP=0.05;   // s: how far a crash goes back, and between the pl
 const AIR_CLEAR=0.5;         // m above the ground a place to go back to must be, for 4 m cells and up
 const CEILING=20;            // m above the lattice
 const SAMPLE=10, LEAD=5;     // steps: between the path's points, and how far its first and last lie beyond the lines they cross
-const UNIT=1e-4;             // m, the path's grid
-const LONGEST=600;           // s of flying; a longer run keeps no path
+const UNIT=1e-6;             // m, the path's grid: finer than a drifting quad moves over a line
+const LONGEST=600;           // s of flying, penalties aside; a longer run keeps no path
 const ARMED_THR=0.05;
 const NEAR=1;                // m around the quad in which boxes are looked at; far more than one step
 const AXES={x:0,y:1,z:2}, ACROSS={x:[2,1],y:[0,2],z:[0,1]};
@@ -92,7 +92,7 @@ export function createGame(core:any,course:Course,rates:object){
     record(ticks-1-LEAD,beyond(b,a,LEAD));record(ticks+LEAD,beyond(a,b,LEAD));
   }
   function track(){
-    if(endAt===null||path.at(-1)!.t-path[startsAt].t>LONGEST/STEP)return null;
+    if(endAt===null||clock()-PENALTY*crashes>LONGEST)return null;
     let was=[0,0,0,0];
     return {start:startsAt,jumps:[...jumps],path:path.flatMap(({t,pos})=>{
       const now=[t,...pos.map(v=>Math.round(v/UNIT))],step=now.map((v,i)=>v-was[i]);was=now;
@@ -150,7 +150,7 @@ export function createGame(core:any,course:Course,rates:object){
       if(splits.length===flown.length){endAt=ticks-1+t!;record(ticks+LEAD,beyond(a,b,LEAD));out.push({type:'finish',time});}
       else record(ticks,b);
     }
-    if(endAt===null&&ticks-path.at(-1)!.t>=SAMPLE&&ticks-path[startsAt].t<=LONGEST/STEP+SAMPLE)record(ticks,b);
+    if(endAt===null&&ticks-path.at(-1)!.t>=SAMPLE&&ticks-path[startsAt].t<=LONGEST/STEP+2*SAMPLE)record(ticks,b);
   }
   function tick(sticks:Sticks,out:Happening[]){
     const from:Vec=[...s.pos],near=nearby(from);

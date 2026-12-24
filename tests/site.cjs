@@ -90,14 +90,21 @@ async function start(name,...args){
     await fly(15);assert.equal(await page.inputValue('#who'),'Ada R');
     assert.equal(await page.textContent('#rank'),'Number 2! Your name:');
     await page.keyboard.press('Enter');await page.waitForSelector('#scores .mine');await shot('site-placed');
-    await fly(24);await page.fill('#who','Zoë');await page.keyboard.press('Enter');await page.waitForSelector('#scores .mine');
+    // The table can't be had, then the answer to the run is cut short: the name can still go on, once.
+    await page.route('**/api/scores/**',r=>r.request().method()==='GET'?r.fulfill({status:503}):r.continue());
+    await fly(24);assert.match(await page.textContent('#rank'),/^Your name, for the score table/);
+    let cut=true;
+    await page.route('**/api/scores/*/*',async r=>{if(!cut)return r.continue();cut=false;await r.fetch();await r.fulfill({status:200,contentType:'application/json',body:'{"rank":'});});
+    await page.fill('#who','Zoë');await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>/Try again/.test(document.getElementById('placed').textContent));
+    await page.keyboard.press('Enter');await page.waitForSelector('#scores .mine');await page.unroute('**/api/scores/**');
     assert.deepEqual(await lines('#scores'),[['1','Zoë'],['2','Ada R'],['3','Ada R']]);
     await page.click('#look');await ready();
     assert.deepEqual(await lines('#scores'),[['1','Zoë'],['2','Ada R'],['3','Ada R']]);
     assert.match(await level('1m-50').textContent(),/^\d+\.\d\dZoëyou /);
     assert.equal(await page.locator('#scores [aria-label="flown on the day"]').count(),3);
     await shot('site-scores');
-    errors.splice(0,Infinity,...errors.filter(e=>!/400/.test(e))); // the refused name
+    errors.splice(0,Infinity,...errors.filter(e=>!/400|503/.test(e))); // the refused name and the lost table
 
     await page.click('#history');await page.waitForSelector('.month a');
     assert.deepEqual(await page.locator('.month a span').allTextContents().then(t=>t.sort()),['Christmas box','Long shed','Old one','Tower']);

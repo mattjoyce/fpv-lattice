@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/mattjoyce/fpv-lattice/internal/lattice"
 )
@@ -17,7 +18,7 @@ type Run struct {
 	Track Track   `json:"track"`
 }
 
-// Track is a run's flight path. Each four numbers of Path are a point: steps of 2 ms, then x, y and z in 0.1 mm, each as the change
+// Track is a run's flight path. Each four numbers of Path are a point: steps of 2 ms, then x, y and z in thousandths of a mm, each as the change
 // from the point before. The line from point Start to the next goes through START, and Jumps are the points a crash put it at.
 type Track struct {
 	Start int     `json:"start"`
@@ -27,7 +28,7 @@ type Track struct {
 
 const (
 	step     = 0.002 // s
-	unit     = 1e-4  // m
+	unit     = 1e-6  // m
 	penalty  = 2.0   // s for a crash, as in web/rules.js
 	maxJumps = 500
 	maxReach = 1 << 40 // far past any real point, and safe to add up
@@ -98,8 +99,8 @@ func Check(c *lattice.Course, r Run) error {
 	if !ok {
 		return refuse("it misses START")
 	}
-	flown, count, ended := make([]bool, len(c.Targets)), 0, 0.0
-	crashes := len(jumps)
+	flown, took, timed := make([]bool, len(c.Targets)), 0.0, false
+	lost := penalty * float64(len(jumps))
 	for i := 1; i < len(p); i++ {
 		a, b := p[i-1], p[i]
 		if len(jumps) > 0 && jumps[0] == i && i > start+1 {
@@ -118,28 +119,37 @@ func Check(c *lattice.Course, r Run) error {
 		if hits(c, a.pos, b.pos) && (i < len(p)-1 || b.t-a.t > lastSteps*step) {
 			return refuse("it goes through a beam or wall at point %d", i)
 		}
-		for k, g := range c.Targets {
-			t, ok := through(g, a, b)
-			if !ok {
-				continue
-			}
-			ended = max(ended, t)
-			if !flown[k] {
-				flown[k] = true
-				count++
-			}
+		crossed := crossings(c, a, b, flown)
+		if slices.Contains(flown, false) {
+			continue
+		}
+		// The run ends at a gate once all are flown. The path goes on a little, maybe through another, so any that fits will do.
+		for _, t := range crossed {
+			took = t - began + lost
+			timed = timed || math.Abs(took-r.Time) <= timeClose
 		}
 	}
 	if len(jumps) != 0 {
 		return refuse("its crashes are out of order")
 	}
-	if count != len(flown) {
-		return refuse("it flies %d of %d gates", count, len(flown))
+	if slices.Contains(flown, false) {
+		return refuse("it misses a gate")
 	}
-	if took := ended - began + penalty*float64(crashes); !(math.Abs(took-r.Time) <= timeClose) {
+	if !timed {
 		return refuse("it took %.3f s and claims %.3f", took, r.Time)
 	}
 	return nil
+}
+
+// crossings marks the gates a to b goes through in flown, and gives the times.
+func crossings(c *lattice.Course, a, b point, flown []bool) []float64 {
+	var out []float64
+	for k, g := range c.Targets {
+		if t, ok := through(g, a, b); ok {
+			out, flown[k] = append(out, t), true
+		}
+	}
+	return out
 }
 
 func flownNear(before []point, pos [3]float64) bool {

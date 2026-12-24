@@ -14,9 +14,9 @@ export async function dayScores(day){
 /* Send a finished run. Gives {rank, table}; rank 0 is off the end. */
 export async function sendRun(day,level,run){
   const answer=await fetch(`api/scores/${day}/${level}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(run)});
-  const out=await answer.json().catch(()=>({}));
-  if(!answer.ok)throw Object.assign(new Error(out.error??'the site did not answer'),{refused:true});
-  return out;
+  if(answer.ok)return answer.json(); // cut short, it throws, and the run can be sent again
+  const {error}=await answer.json().catch(()=>({}));
+  throw Object.assign(new Error(error??'the site had a problem'),{refused:true});
 }
 /* The place a time would take: after any equal to it. */
 export const placeOf=(table,time)=>table.filter(e=>e.time<=time).length+1;

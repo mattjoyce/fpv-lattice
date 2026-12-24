@@ -49,6 +49,10 @@ func TestCheck(t *testing.T) {
 	if len(good.Track.Jumps) != 2 {
 		t.Fatalf("the recorded run has %d crashes, want 2", len(good.Track.Jumps))
 	}
+	n := len(good.Track.Path)
+	again := good // the end of the path goes back through a gate already flown
+	again.Track.Path = append(slices.Clone(good.Track.Path), 5, -good.Track.Path[n-3], -good.Track.Path[n-2], -good.Track.Path[n-1])
+	check(t, "a gate crossed again after the finish", Check(c, again), nil)
 	at := 4 * (good.Track.Jumps[1] + 20)
 	for name, spoil := range map[string]func(*Run){
 		"a faster claim":      func(r *Run) { r.Time -= 0.02 },
@@ -57,8 +61,8 @@ func TestCheck(t *testing.T) {
 		"a made-up crash":     func(r *Run) { r.Track.Jumps = append(r.Track.Jumps, 1<<30); r.Time += 2 },
 		"stopped early":       func(r *Run) { r.Track.Path = r.Track.Path[:len(r.Track.Path)-400] },
 		"a faster clock":      func(r *Run) { halveSteps(r.Track.Path) },
-		"moved half a metre":  func(r *Run) { r.Track.Path[4*(r.Track.Start-1)+3] -= 300000 },
-		"a hop":               func(r *Run) { r.Track.Path[at+1] += 30000 },
+		"moved half a metre":  func(r *Run) { r.Track.Path[4*(r.Track.Start-1)+3] -= 30000000 },
+		"a hop":               func(r *Run) { r.Track.Path[at+1] += 3000000 },
 		"time going back":     func(r *Run) { r.Track.Path[at] = -10 },
 		"numbers out of hand": func(r *Run) { r.Track.Path[at+1] = 1 << 62 },
 		"cut short":           func(r *Run) { r.Track.Path = r.Track.Path[:len(r.Track.Path)-1] },

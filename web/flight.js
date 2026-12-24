@@ -677,7 +677,7 @@ var AIR_CLEAR = 0.5;
 var CEILING = 20;
 var SAMPLE = 10;
 var LEAD = 5;
-var UNIT = 0.0001;
+var UNIT = 0.000001;
 var LONGEST = 600;
 var ARMED_THR = 0.05;
 var NEAR = 1;
@@ -744,7 +744,7 @@ function createGame(core, course, rates) {
     record(ticks + LEAD, beyond(a, b, LEAD));
   }
   function track() {
-    if (endAt === null || path.at(-1).t - path[startsAt].t > LONGEST / STEP)
+    if (endAt === null || clock() - PENALTY * crashes > LONGEST)
       return null;
     let was = [0, 0, 0, 0];
     return { start: startsAt, jumps: [...jumps], path: path.flatMap(({ t, pos }) => {
@@ -828,7 +828,7 @@ function createGame(core, course, rates) {
       } else
         record(ticks, b);
     }
-    if (endAt === null && ticks - path.at(-1).t >= SAMPLE && ticks - path[startsAt].t <= LONGEST / STEP + SAMPLE)
+    if (endAt === null && ticks - path.at(-1).t >= SAMPLE && ticks - path[startsAt].t <= LONGEST / STEP + 2 * SAMPLE)
       record(ticks, b);
   }
   function tick(sticks, out) {

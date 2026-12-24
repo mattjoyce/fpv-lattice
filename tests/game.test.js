@@ -100,6 +100,14 @@ test('web/flight.js is built from flight/ as it is now',async()=>{
   expect((await built.outputs[0].text()).trim()===(await Bun.file('web/flight.js').text()).trim()).toBe(true); // if not: tools/build-flight.sh
 });
 
+test('drifting over START ever so slowly still leaves a path across it',()=>{
+  const drift={hull:{width:0.1,height:0.05},airframe(){},knock(){},step(s){s.pos=[0,3.1,s.pos[2]>1e-5?Math.max(1e-5,s.pos[2]-0.02):s.pos[2]-2e-6];return null;}};
+  const near={...open,targets:[{axis:'z',x:0,y:3,z:-1e-4,size:2}]},game=createGame(drift,near,AIR75_RATES); // 1 mm a second
+  fly(game,10);
+  const {start,path}=game.track,z=[];for(let i=3;i<path.length;i+=4)z.push(path[i]+(z.at(-1)??0));
+  expect(z[start]).toBeGreaterThan(0);expect(z[start+1]).toBeLessThan(0);expect(z.at(-1)).toBeLessThan(-100);
+});
+
 test('the run the Go check is tested on is as the game records it now',async()=>{
   // if not: bun tests/make-run.js > internal/scores/testdata/run.json
   expect(makeRun(course)).toEqual(await Bun.file('internal/scores/testdata/run.json').json());
