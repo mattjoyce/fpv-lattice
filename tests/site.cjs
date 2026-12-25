@@ -24,6 +24,10 @@ async function start(name,...args){
       schedule[day([1,0,-1,-2,-40][i])]=(await answer.json()).slug;
     }
     fs.writeFileSync(path.join(data,'schedule.json'),JSON.stringify(schedule));
+    // Tower is from before the level sizes changed.
+    const tower=path.join(data,'tower.json'),old=JSON.parse(fs.readFileSync(tower,'utf8'));
+    for(const l of old.levels)l.id=l.id.replace('4m','3m').replace('2m','1m');
+    fs.writeFileSync(tower,JSON.stringify(old));
     servers.push(await start('site','-addr','127.0.0.1:'+PORT,'-data',data,'-scores',path.join(data,'scores')));
     browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
@@ -112,6 +116,8 @@ async function start(name,...args){
     await page.locator('.month a',{hasText:'Tower'}).click();await ready();
     assert.equal(await page.textContent('#name'),'Tower');assert.equal(await page.textContent('#next'),'');
     assert.ok(await page.isVisible('#today'));
+    assert.deepEqual(await page.locator('#levels [scope=row]').allTextContents(),['6 m','3 m','1 m']);
+    assert.equal(await level('6m-100').getAttribute('aria-pressed'),'true'); // it hasn't got the level picked before
 
     const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:2});watch(phone);
     await phone.goto(SITE);await ready(phone);await shot('site-phone',phone);

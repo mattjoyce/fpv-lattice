@@ -1,4 +1,4 @@
-import {CELLS,OPENINGS,bestOf,courseAt,courseFile,dayName,levelId,levelName,pageFor,secs,store} from './day.js';
+import {bestOf,courseAt,courseFile,dayName,levelName,pageFor,secs,store} from './day.js';
 import {dayScores,showTable} from './scores.js';
 import {createViewer} from './viewer.js';
 
@@ -14,15 +14,16 @@ async function daysSoFar(){
 }
 const bestAt=course=>Math.min(...['radio','keyboard'].map(kind=>bestOf(course,kind)?.time??Infinity));
 
-/* The levels, each with its leader and your own best. */
+/* The levels, each with its leader and your own best. They are the file's own, as an old day may have other sizes than a new one. */
 function levelTable(file,scores,pick){
+  const [cells,openings]=[0,1].map(part=>[...new Set(file.levels.map(l=>l.id.split('m-')[part]))]);
   const head=document.createElement('tr');head.append(document.createElement('th'));
-  head.append(...OPENINGS.map(o=>Object.assign(document.createElement('th'),{textContent:`${o}% gate`,scope:'col'})));
-  $('levels').replaceChildren(head,...CELLS.map((cell,i)=>{
+  head.append(...openings.map(o=>Object.assign(document.createElement('th'),{textContent:`${o}% gate`,scope:'col'})));
+  $('levels').replaceChildren(head,...cells.map((cell,i)=>{
     const tr=document.createElement('tr');
     tr.append(Object.assign(document.createElement('th'),{textContent:`${cell} m`,scope:'row'}));
-    OPENINGS.forEach((opening,j)=>{
-      const id=levelId(cell,opening),best=bestAt(courseAt(file,id)),top=scores?.[id]?.[0],b=document.createElement('button');
+    openings.forEach((opening,j)=>{
+      const id=`${cell}m-${opening}`,best=bestAt(courseAt(file,id)),top=scores?.[id]?.[0],b=document.createElement('button');
       const small=text=>Object.assign(document.createElement('small'),{textContent:text});
       b.append(top?secs(top.time):'–',small(top?.name??''),small(best<Infinity?`you ${secs(best)}`:''));
       b.dataset.level=id;b.dataset.hard=i+j;b.onclick=()=>pick(id);
@@ -67,7 +68,7 @@ async function load(){
     history.replaceState(null,'',pageFor('./',name,level)); // so a reload, a link or Back from flying comes to this level
   };
   levelTable(file,scores,pick);
-  const first=[asked.get('level'),store.get('level'),levelId(CELLS[0],OPENINGS[0])].find(id=>id&&courseAt(file,id));
+  const first=[asked.get('level'),store.get('level'),file.levels[0].id].find(id=>id&&courseAt(file,id));
   show(first);say('');
 }
 load().catch(error=>{console.error(error);say('The course could not be shown. Try loading the page again.');});

@@ -7,7 +7,8 @@ For whoever picks this up next. [README](README.md) says how to run it; [PLAN](P
 - `internal/lattice/`: makes a course. `design.go` is what the builder uses: settings plus the gates and walls moved by hand.
 - `internal/courses/`: saved courses and `schedule.json` (date to course). A course whose UTC day has come is locked.
 - `internal/builder/`, `cmd/builder/`: the local-only builder server, port 8090.
-- `internal/lattice/levels.go`: the nine levels. They are saved in the course file; a day's are never rebuilt.
+- `internal/lattice/levels.go`: the nine levels. They are saved in the course file; a day's are never rebuilt, so old
+  days can have other sizes. The pages read them from the file.
 - `internal/site/`, `cmd/site/`: the public server, port 8080. It reads the same folder and serves only days that have come.
 - `internal/scores/`: the tables (`scores.go`) and the check on a run's flight path (`run.go`). `track` in `game.ts` records the path.
 - `builder/`: the builder page. Every action goes through one `turn()` queue, so two can't overlap.
@@ -51,7 +52,6 @@ Go has no dependencies. The pages are plain JS modules; only `flight/` is bundle
 
 - The crash penalty, step length and START ring are in both the game and `internal/scores/run.go`. A Go test on a run recorded by
   `tests/make-run.js` fails if they drift apart. `tests/pilot.js` finds a way round any course, for tests.
-- The 1 m levels state their beam thickness (the usual 7.5 cm): only stated beams leave room for a 75% opening.
 - Rolling a seed with full-face gates gives another layout about once in 1,000 seeds, so levels name their faces instead of rolling.
 - After changing `flight/`, run `tools/build-flight.sh`. A test fails if the bundle is old.
 - `web/vendor/three.js` holds only the classes we use. To use another, add it to the export list in `tools/vendor-three.sh` and run it.
