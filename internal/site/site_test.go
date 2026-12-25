@@ -76,12 +76,12 @@ func TestOnlyDaysThatHaveCome(t *testing.T) {
 		}
 	}
 	const here, kind = "http://site.example", "application/json"
-	post("/api/scores/"+later+"/3m-75", kind, here, "{}", http.StatusNotFound)
-	post("/api/scores/"+today+"/2m-75", kind, here, "{}", http.StatusNotFound)
-	post("/api/scores/"+today+"/3m-75", kind, here, "{}", http.StatusBadRequest)
-	post("/api/scores/"+today+"/3m-75", kind, here, `{"name":"`+strings.Repeat("x", maxBody)+`"}`, http.StatusBadRequest)
-	post("/api/scores/"+today+"/3m-75", "text/plain", here, "{}", http.StatusBadRequest)
-	post("/api/scores/"+today+"/3m-75", kind, "https://evil.example", "{}", http.StatusForbidden)
+	post("/api/scores/"+later+"/4m-75", kind, here, "{}", http.StatusNotFound)
+	post("/api/scores/"+today+"/3m-75", kind, here, "{}", http.StatusNotFound)
+	post("/api/scores/"+today+"/4m-75", kind, here, "{}", http.StatusBadRequest)
+	post("/api/scores/"+today+"/4m-75", kind, here, `{"name":"`+strings.Repeat("x", maxBody)+`"}`, http.StatusBadRequest)
+	post("/api/scores/"+today+"/4m-75", "text/plain", here, "{}", http.StatusBadRequest)
+	post("/api/scores/"+today+"/4m-75", kind, "https://evil.example", "{}", http.StatusForbidden)
 	get("/builder/", http.StatusNotFound)
 	get("/api/courses", http.StatusNotFound)
 }

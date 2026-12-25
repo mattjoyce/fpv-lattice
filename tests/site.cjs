@@ -24,6 +24,10 @@ async function start(name,...args){
       schedule[day([1,0,-1,-2,-40][i])]=(await answer.json()).slug;
     }
     fs.writeFileSync(path.join(data,'schedule.json'),JSON.stringify(schedule));
+    // Tower is from before the level sizes changed.
+    const tower=path.join(data,'tower.json'),old=JSON.parse(fs.readFileSync(tower,'utf8'));
+    for(const l of old.levels)l.id=l.id.replace('4m','3m').replace('2m','1m');
+    fs.writeFileSync(tower,JSON.stringify(old));
     servers.push(await start('site','-addr','127.0.0.1:'+PORT,'-data',data,'-scores',path.join(data,'scores')));
     browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
@@ -41,15 +45,15 @@ async function start(name,...args){
     await shot('site-today');
 
     // Picking a level shows it, goes in the address, and is what Fly flies; it is still picked on another day.
-    await level('1m-50').click();
-    assert.match(await page.textContent('#about'),/9 gates about 0\.5 m wide, in a lattice 3 × 3 m/);
-    assert.match(page.url(),new RegExp(`course=${day(0)}&level=1m-50$`));
+    await level('2m-50').click();
+    assert.match(await page.textContent('#about'),/9 gates about 1 m wide, in a lattice 6 × 6 m/);
+    assert.match(page.url(),new RegExp(`course=${day(0)}&level=2m-50$`));
     await shot('site-hard');
     await page.click('#fly');await page.waitForSelector('#card:not([hidden])');
-    assert.equal(await page.textContent('#title'),'Christmas box, 1 m cells, 50% gates');
+    assert.equal(await page.textContent('#title'),'Christmas box, 2 m cells, 50% gates');
     await shot('site-fly-card');
     await page.click('#go');await page.keyboard.down('w');await page.waitForTimeout(700);await page.keyboard.up('w');
-    await shot('site-fly-1m');
+    await shot('site-fly-2m');
 
     // A best kept while flying shows on its own square only.
     await page.evaluate(async()=>{
@@ -57,8 +61,8 @@ async function start(name,...args){
       d.keepBest(c,'radio',{time:73.456,splits:[]});d.keepBest(c,'keyboard',{time:99,splits:[]});
     });
     await page.goto(SITE);await ready();
-    assert.equal(await level('1m-50').getAttribute('aria-pressed'),'true');
-    assert.match(await level('1m-50').textContent(),/you 1:13\.46$/);
+    assert.equal(await level('2m-50').getAttribute('aria-pressed'),'true');
+    assert.match(await level('2m-50').textContent(),/you 1:13\.46$/);
     assert.equal(await page.locator('#levels small:not(:empty)').count(),1);
     assert.match(await page.textContent('#none'),/Be the first/);
 
@@ -76,7 +80,7 @@ async function start(name,...args){
     await page.addInitScript(()=>{const raf=requestAnimationFrame.bind(window);let t=0;window.requestAnimationFrame=f=>raf(()=>f(t+=1000/60));performance.now=()=>t;});
     const fly=async speed=>{
       await page.evaluate(v=>{sessionStorage.speed=v;},speed);
-      await page.goto(`${SITE}/fly.html?course=${day(0)}&level=1m-50`);await page.waitForSelector('#card:not([hidden])');
+      await page.goto(`${SITE}/fly.html?course=${day(0)}&level=2m-50`);await page.waitForSelector('#card:not([hidden])');
       await page.click('#go');await page.waitForSelector('#card:not([hidden])');await page.waitForSelector('#sign:not([hidden])');
       const now=await page.evaluate(()=>performance.now());await page.waitForFunction(t=>performance.now()>t+800,now); // keys just after the finish don't count
     };
@@ -101,7 +105,7 @@ async function start(name,...args){
     assert.deepEqual(await lines('#scores'),[['1','Zoë'],['2','Ada R'],['3','Ada R']]);
     await page.click('#look');await ready();
     assert.deepEqual(await lines('#scores'),[['1','Zoë'],['2','Ada R'],['3','Ada R']]);
-    assert.match(await level('1m-50').textContent(),/^\d+\.\d\dZoëyou /);
+    assert.match(await level('2m-50').textContent(),/^\d+\.\d\dZoëyou /);
     assert.equal(await page.locator('#scores [aria-label="flown on the day"]').count(),3);
     await shot('site-scores');
     errors.splice(0,Infinity,...errors.filter(e=>!/400|503/.test(e))); // the refused name and the lost table
@@ -112,6 +116,8 @@ async function start(name,...args){
     await page.locator('.month a',{hasText:'Tower'}).click();await ready();
     assert.equal(await page.textContent('#name'),'Tower');assert.equal(await page.textContent('#next'),'');
     assert.ok(await page.isVisible('#today'));
+    assert.deepEqual(await page.locator('#levels [scope=row]').allTextContents(),['6 m','3 m','1 m']);
+    assert.equal(await level('6m-100').getAttribute('aria-pressed'),'true'); // it hasn't got the level picked before
 
     const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:2});watch(phone);
     await phone.goto(SITE);await ready(phone);await shot('site-phone',phone);

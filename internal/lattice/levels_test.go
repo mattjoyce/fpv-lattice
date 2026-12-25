@@ -47,8 +47,8 @@ func TestLevelSizes(t *testing.T) {
 		opening float64
 	}{
 		{"6m-100", 5.7}, {"6m-75", 4.5}, {"6m-50", 3},
-		{"3m-100", 2.775}, {"3m-75", 2.25}, {"3m-50", 1.5},
-		{"1m-100", 0.925}, {"1m-75", 0.75}, {"1m-50", 0.5},
+		{"4m-100", 3.7}, {"4m-75", 3}, {"4m-50", 2},
+		{"2m-100", 1.85}, {"2m-75", 1.5}, {"2m-50", 1},
 	}
 	for i, l := range levels {
 		// A gate facing z, as the full-face opening is a little different on each axis.

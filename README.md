@@ -7,7 +7,7 @@ A daily FPV drone course to fly in your browser. Everyone flies the same lattice
 ## The idea
 
 - One new course a day: a scaffold of beams with numbered gates.
-- Nine levels of it, all with the same gates in the same places: cells of 6, 3 or 1 m, and gates that open 100, 75 or 50% of a face.
+- Nine levels of it, all with the same gates in the same places: cells of 6, 4 or 2 m, and gates that open 100, 75 or 50% of a face.
 - Everyone flies the same drone. Retry as often as you like. Every run can go on the table, which keeps the top 100 of each level.
 - The clock runs from START until every gate is flown, in any order. A crash puts you back about a second and adds 2 seconds to the clock.
 - Turn and zoom the course in a 3D viewer before you fly.
