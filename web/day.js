@@ -1,7 +1,7 @@
 /* What the pages share about a day's course: its file, its nine levels, and the best times kept in this browser. */
 import {PENALTY} from './rules.js';
 
-export const CELLS=[6,3,1], OPENINGS=[100,75,50]; // m and % of the face, each easiest first, as internal/lattice has them
+export const CELLS=[6,4,2], OPENINGS=[100,75,50]; // m and % of the face, each easiest first, as internal/lattice has them
 export const levelId=(cell,opening)=>`${cell}m-${opening}`;
 export const levelName=id=>id.replace(/^(\d+)m-(\d+)$/,'$1 m cells, $2% gates');
 

@@ -140,7 +140,7 @@ func TestOldFileGetsItsLevels(t *testing.T) {
 	}
 	check(t, "dating it", s.SetDate("old", "2027-01-12", false), nil)
 	raw, err := os.ReadFile(s.path("old"))
-	if err != nil || !strings.Contains(string(raw), `"id":"1m-50"`) {
+	if err != nil || !strings.Contains(string(raw), `"id":"2m-50"`) {
 		t.Errorf("the dated file has no levels, %v", err)
 	}
 }

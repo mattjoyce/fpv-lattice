@@ -28,7 +28,7 @@ A private tool for making courses, with the viewer as its live preview.
 
 ## 4. Levels, front page and past days (done)
 
-- Each day has nine levels: cells of 6, 3 and 1 m, with gates opening 100, 75 and 50% of the face. The gates and walls are the same.
+- Each day has nine levels: cells of 6, 4 and 2 m, with gates opening 100, 75 and 50% of the face. The gates and walls are the same.
 - The front page shows today's course and its levels. A calendar leads to every past day.
 - A crash costs 2 seconds.
 

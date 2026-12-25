@@ -65,7 +65,7 @@ func TestAddressAndTag(t *testing.T) {
 	for name, last := range map[string]int{header: http.StatusNotFound, "": http.StatusTooManyRequests} {
 		h := New(store, tables, fstest.MapFS{"a.js": {Data: []byte("1")}}, name)
 		send := func(from string) int {
-			r := httptest.NewRequest(http.MethodPost, "/api/scores/2026-01-01/3m-75", strings.NewReader("{}"))
+			r := httptest.NewRequest(http.MethodPost, "/api/scores/2026-01-01/4m-75", strings.NewReader("{}"))
 			r.Header.Set(header, from)
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)

@@ -105,7 +105,7 @@ func TestTable(t *testing.T) {
 	s := open(t)
 	add := func(r Run, want int) []Entry {
 		t.Helper()
-		place, table, err := s.Add("2027-01-10", "3m-75", r)
+		place, table, err := s.Add("2027-01-10", "4m-75", r)
 		if err != nil || place != want {
 			t.Errorf("%s in %g came %d, %v; want %d", r.Name, r.Time, place, err, want)
 		}
@@ -130,11 +130,11 @@ func TestTable(t *testing.T) {
 	if table := add(run("First", 1, 901), 1); len(table) != Top || !table[0].OnDay || table[Top-1].Time != 30 {
 		t.Errorf("a full table came back with %d runs, first %+v", len(table), table[0])
 	}
-	day, err := s.Day("2027-01-10", []string{"3m-75", "1m-50"})
-	if err != nil || len(day) != 1 || len(day["3m-75"]) != Top {
+	day, err := s.Day("2027-01-10", []string{"4m-75", "2m-50"})
+	if err != nil || len(day) != 1 || len(day["4m-75"]) != Top {
 		t.Errorf("the day has %d tables, %v", len(day), err)
 	}
-	if _, table, _ := s.Add("2027-01-09", "3m-75", run("Later", 9, 1)); table[0].OnDay {
+	if _, table, _ := s.Add("2027-01-09", "4m-75", run("Later", 9, 1)); table[0].OnDay {
 		t.Error("a run on a past day is marked as flown on the day")
 	}
 }

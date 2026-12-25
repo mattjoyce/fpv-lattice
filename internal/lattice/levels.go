@@ -4,19 +4,15 @@ import "fmt"
 
 // Level is one of a day's nine courses: the same gates, walls and beams, at one of three sizes with one of three openings.
 type Level struct {
-	ID string `json:"id"` // the cell side and the opening's share of the face, as "3m-75"
+	ID string `json:"id"` // the cell side and the opening's share of the face, as "4m-75"
 	*Course
 }
 
 // A level's cell sides in metres and its openings as a percentage of the face, each easiest first.
 var (
-	levelCells    = []int{6, 3, 1}
+	levelCells    = []int{6, 4, 2}
 	levelOpenings = []int{100, 75, 50}
 )
-
-// levelBeam is the 1 m cell's beam thickness in metres. It is the scaled default, but stated, because only stated beams leave room
-// for a 75% opening there.
-const levelBeam = 0.075
 
 // Levels builds c's nine levels, easiest first. Each names c's faces outright, so a level can't differ in where its gates are.
 func Levels(c *Course) ([]Level, error) {
@@ -28,9 +24,6 @@ func Levels(c *Course) ([]Level, error) {
 	for _, cell := range levelCells {
 		side := float64(cell)
 		d.Cube, d.Cell, d.BeamThickness = 0, CellSize{side, side, side}, 0
-		if cell == 1 {
-			d.BeamThickness = levelBeam
-		}
 		for _, opening := range levelOpenings {
 			d.FullFace, d.Gate = opening == 100, side*float64(opening)/100
 			if d.FullFace {
